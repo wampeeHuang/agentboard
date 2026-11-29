@@ -7,6 +7,7 @@ var registry = require('./lib/tool-registry');
 var opslog = require('./lib/ops-log');
 var paths = require('./lib/paths');
 var links = require('./lib/links');
+var linkIcons = require('./lib/link-icons');
 
 var serverStartTime = Date.now();
 var EVENTS_LOG = path.join(paths.RUNTIME_DIR, 'events.jsonl');
@@ -348,6 +349,16 @@ function startServer() {
     res.json({ ok: true, target: target, path: dir });
   });
 
+  app.get('/api/links/icons', function(req, res) { res.json({ ok: true, icons: linkIcons.presets }); });
+  app.post('/api/links/resolve', async function(req, res) {
+    try { res.json(await linkIcons.resolveIcon(String((req.body || {}).url || ''))); }
+    catch (_) { res.status(500).json({ ok: false, error: '图标识别失败，可使用通用图标继续添加' }); }
+  });
+  app.get('/api/links/icons/:file', function(req, res) {
+    if (!/^icon-[a-f0-9]{64}\.(png|jpg|webp|ico)$/.test(req.params.file)) return res.sendStatus(404);
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.sendFile(path.join(linkIcons.CACHE_DIR, req.params.file), function(err) { if (err && !res.headersSent) res.sendStatus(404); });
+  });
   app.post('/api/links', function(req, res) {    var result = links.upsertLink(req.body);
     if (!result.ok) return res.status(400).json(result);
     res.json(result);

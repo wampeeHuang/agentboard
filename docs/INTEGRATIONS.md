@@ -24,8 +24,12 @@
 
 - 配置：`DATA_ROOT/config/links.json`
 - 接口：`GET /api/links` → `{ ok, links: [{id,label,url,icon,openInNewTab}] }`
-- 外壳只负责渲染：标签、图标、是否新标签页都来自配置；未配置就整块隐藏。
-- URL 只允许 `http(s)`；图标只允许本地 `svg/png/webp` 文件名；不存 token。
+- 外壳只负责渲染：标签、图标来自配置，Dashboard 外部链接统一新标签页打开；未配置时仅显示添加入口。
+- URL 只允许不含账号密码的 `http(s)`；图标支持内置 `svg/png/webp` 文件名及本地缓存的 `png/jpg/webp/ico`；不存登录凭据。
+- `GET /api/links/icons`：图标预设唯一来源为 `lib/link-icons.js` 的 `presets`，前端按图片与名称渲染，不维护另一份品牌清单。
+- `POST /api/links/resolve` 接收 `{url}`，返回 `{ok,icon,label,source}`；`source` 为 `preset / website / fallback`。飞书多维表格及可识别的 Microsoft/Office 链接用内置图标，其余读取网站 origin 首页的 `rel=icon` / `apple-touch-icon` 或 `/favicon.ico`。
+- 自动获取不访问用户输入的文档路径、查询参数或片段，不携带 Cookie，不经过第三方 favicon 服务。网络获取只允许公共 IPv4、标准 Web 端口；DNS 结果固定到连接，每次重定向重新校验；总时限 6.5 秒，单响应最多 512 KiB。IPv6-only、内网、登录后才有图标或仅提供 SVG 的站点可能回退通用图标。
+- 网站图标按内容哈希缓存至 `DATA_ROOT/config/link-icons/`，由 `GET /api/links/icons/:file` 提供；缓存只接受识别过文件签名的栅格图片，不接受远程 SVG/HTML。已有入口离线使用已缓存图标；本次不自动清理缓存，以免破坏已有链接。
 - 启动迁移 `links-v1` 把旧 `data/state/private-links.json` 写进当前 `data/config/links.json`；运行时和前端不再读旧文件。
 
 ### Connector（同步/动作，含凭据）
@@ -76,12 +80,13 @@
 
 ### 工具架（:3099）
 
-- `lib/links.js`：只读 `config/links.json`，做 URL/图标/长度/去重/数量限制；旧文件只由启动迁移处理。
+- `lib/links.js`：读写 `config/links.json`，做 URL/图标/长度/去重/数量限制；旧文件只由启动迁移处理。
 - `server.js`：启动时跑 `lib/migrations.js`；`GET /api/links` 只读迁移后的配置；`GET /api/private-links` 仅保留一个后端兼容形状。
 - `web/index.html`：`#externalLinks` 容器；`web/_script.js` 渲染 `.external-link`；不再有飞书图标/文案的硬编码。
 - 本机 `config/links.json` 由旧配置迁移；`config/` 已进 `.gitignore`。
-- 工具架 UI：搜索栏右侧的 `＋` 打开「外部入口」弹窗；标签 / URL / 图标 / 新标签页，保存走 `POST /api/links`，删除走 `DELETE /api/links/:id`，都写同一份 `config/links.json`。未配置时只显示 `＋`，不显示空白链接。
-- 侧栏底部「应用与数据」只负责打开应用/数据文件夹和显示解耦状态；外部入口数量不再塞进这里，统一在工具架 `＋` 管理。
+- 工具架 UI：胶囊操作区总高度 32px，「搜索」向下展开单行输入框，无额外标题或提示；Esc / 点击外部收起，非空搜索保留状态点。「新增」菜单提供新增工具与外部入口；外部链接与「＋」组成独立浅色胶囊，总高度 32px，零链接时加号也可见。原有工具表单保持原流程。
+- 外部入口表单按「链接地址 → 入口名称 → 图标胶囊」排列；粘贴自动识别，手动改名/换图标优先于异步结果；表单不设内部滚动区，已有入口按页显示（普通窗口每页两条，矮窗口每页一条）；更换图标以固定定位浮层展开紧凑下拉列表（小图标 + 名称，每行 32px，选择后收起；预设不含能力地图、灵感库、进化猫），不展示打开方式设置、预览标签或识别说明；图标控件为 32px 纯图标按钮（初始 SVG 链环，无名称、无箭头），点击展开菜单；编辑/删除/右上角关闭为 SVG 操作按钮；底部仅保留右下角“添加”（编辑时为“保存”），表单以留白与底色分组，不显示边框分隔线；保存固定 openInNewTab=true。已有入口支持编辑。保存走 `POST /api/links`（更新带 id），删除走 `DELETE /api/links/:id`，都写同一份 `config/links.json`。最多 16 个入口，满额明确报错；未配置时不显示空白链接。
+- 侧栏底部「应用与数据」只负责打开应用/数据文件夹和显示解耦状态；外部入口数量不再塞进这里，统一在工具架「新增 → 外部入口」管理。
 
 ### 能力地图（:3110，独立仓库）
 

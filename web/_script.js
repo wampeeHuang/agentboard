@@ -261,10 +261,16 @@ async function fetchTools() {
 }
 
 function safeLinkIcon(name) {
-  return /^[a-z0-9._-]+\.(svg|png|webp)$/i.test(name || '') && name.indexOf('..') === -1 ? name : '';
+  return /^[a-z0-9._-]+\.(svg|png|webp|ico|jpg)$/i.test(name || '') && name.indexOf('..') === -1 ? name : '';
+}
+function linkIconUrl(icon) { return /^icon-[a-f0-9]{64}\./.test(icon) ? '/api/links/icons/' + icon : '/shared/logos/' + icon; }
+function linkIconMarkup(icon) {
+  icon = safeLinkIcon(icon);
+  var glyph = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 8l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(2 0) scale(.83 1)"/></svg>';
+  return icon ? '<img src="' + escAttr(linkIconUrl(icon)) + '" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="external-link-glyph" hidden>' + glyph + '</span>' : '<span class="external-link-glyph">' + glyph + '</span>';
 }
 function externalAddBtnHtml() {
-  return '<button type="button" class="external-link-add" id="addExternalLink" title="添加外部入口" aria-label="添加外部入口" onclick="openLinksModal()">＋</button>';
+  return '<button type="button" class="external-link-add" id="addExternalLink" title="添加外部链接" aria-label="添加外部链接" onclick="openLinksModal()">＋</button>';
 }
 async function loadExternalLinks() {
   var box = document.getElementById('externalLinks');
@@ -276,10 +282,8 @@ async function loadExternalLinks() {
     var list = data && data.ok && Array.isArray(data.links) ? data.links : [];
     html = list.map(function(l) {
       var icon = safeLinkIcon(l.icon);
-      var ico = icon
-        ? '<img src="/shared/logos/' + escAttr(icon) + '" alt="" aria-hidden="true">'
-        : '<span class="external-link-glyph" aria-hidden="true">↗</span>';
-      var target = l.openInNewTab === false ? '' : ' target="_blank" rel="noopener noreferrer"';
+      var ico = linkIconMarkup(icon);
+      var target = ' target="_blank" rel="noopener noreferrer"';
       return '<a class="external-link" href="' + escAttr(l.url) + '"' + target + ' title="' + escAttr(l.label) + '">' +
         '<span class="external-link-ico">' + ico + '</span><span>' + escHtml(l.label) + '</span></a>';
     }).join('');
@@ -296,16 +300,22 @@ function setLinkError(msg) {
   el.className = 'tf-hint' + (msg ? ' err' : '');
 }
 function renderLinksModal(list) {
+  currentExternalLinks = list || [];
   var box = document.getElementById('linksList');
   if (!box) return;
-  box.innerHTML = (list || []).map(function(l) {
+  var perPage = window.innerHeight < 640 ? 1 : 2;
+  var pages = Math.max(1, Math.ceil(currentExternalLinks.length / perPage));
+  linksListPage = Math.min(linksListPage, pages - 1);
+  box.innerHTML = currentExternalLinks.slice(linksListPage * perPage, (linksListPage + 1) * perPage).map(function(l) {
     var icon = safeLinkIcon(l.icon);
     return '<div class="links-row">' +
-      (icon ? '<img src="/shared/logos/' + escAttr(icon) + '" alt="" aria-hidden="true">' : '') +
+      '<span class="external-link-ico">' + linkIconMarkup(icon) + '</span>' +
       '<div class="links-row-main"><div class="links-row-label">' + escHtml(l.label) + '</div>' +
       '<div class="links-row-url">' + escHtml(l.url) + '</div></div>' +
-      '<button type="button" class="links-row-del" title="删除" aria-label="删除 ' + escAttr(l.label) + '" onclick="deleteExternalLink(\'' + escAttr(l.id) + '\')">✕</button></div>';
+      '<button type="button" class="link-action-icon" title="编辑" aria-label="编辑 ' + escAttr(l.label) + '" onclick="editExternalLink(\'' + escAttr(l.id) + '\')"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.5 3.5 4 4M4 12l9-9a2 2 0 0 1 4 4l-9 9-5 1z"/></svg></button>' +
+      '<button type="button" class="links-row-del link-action-icon" title="删除" aria-label="删除 ' + escAttr(l.label) + '" onclick="deleteExternalLink(\'' + escAttr(l.id) + '\')"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>';
   }).join('');
+  if (pages > 1) box.innerHTML += '<div class="links-pagination"><button type="button" class="btn" aria-label="上一页入口" ' + (linksListPage === 0 ? 'disabled' : '') + ' onclick="linksListPage--;renderLinksModal(currentExternalLinks)">‹</button><span>' + (linksListPage + 1) + ' / ' + pages + '</span><button type="button" class="btn" aria-label="下一页入口" ' + (linksListPage === pages - 1 ? 'disabled' : '') + ' onclick="linksListPage++;renderLinksModal(currentExternalLinks)">›</button></div>';
 }
 async function refreshLinksModal() {
   try {
@@ -315,41 +325,49 @@ async function refreshLinksModal() {
   } catch (_) { setLinkError('入口列表读取失败'); }
 }
 async function openLinksModal() {
+  resetLinkDraft();
   var modal = document.getElementById('linksModal');
   if (!modal) return;
   modal.style.display = 'flex';
   setLinkError('');
   ['linkLabel', 'linkUrl'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
   var icon = document.getElementById('linkIcon'); if (icon) icon.value = '';
-  var tab = document.getElementById('linkNewTab'); if (tab) tab.checked = true;
+  loadLinkIconPresets();
+  updateLinkPreview();
+  setTimeout(function() { var el = document.getElementById('linkUrl'); if (el) el.focus(); }, 30);
   await refreshLinksModal();
-  setTimeout(function() { var el = document.getElementById('linkLabel'); if (el) el.focus(); }, 30);
 }
 function closeLinksModal() {
+  linkResolveVersion++;
+  clearTimeout(linkResolveTimer);
+  if (linkResolveController) linkResolveController.abort();
   var modal = document.getElementById('linksModal');
   if (modal) modal.style.display = 'none';
   setLinkError('');
 }
 async function saveExternalLink() {
+  var saveButton = document.getElementById('saveLinkButton');
+  if (saveButton.disabled) return;
   var label = (document.getElementById('linkLabel') || {}).value || '';
   var url = (document.getElementById('linkUrl') || {}).value || '';
   var icon = (document.getElementById('linkIcon') || {}).value || '';
-  var newTab = !!(document.getElementById('linkNewTab') || {}).checked;
   label = label.trim(); url = url.trim();
   if (!label) return setLinkError('标签必填');
   if (!/^https?:\/\//i.test(url)) return setLinkError('URL 需以 http:// 或 https:// 开头');
+  saveButton.disabled = true;
   setLinkError('');
   try {
     var res = await fetch('/api/links', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ label: label, url: url, icon: icon, openInNewTab: newTab })
+      body: JSON.stringify({ id: document.getElementById('linkId').value || undefined, label: label, url: url, icon: icon, openInNewTab: true })
     });
     var data = await res.json();
     if (!data.ok) return setLinkError(data.error || '保存失败');
     closeLinksModal();
     loadExternalLinks();
-    toast('已添加入口：' + label);
+    toast('已保存入口：' + label);
   } catch (e) { setLinkError('保存失败：' + e.message); }
+  finally { saveButton.disabled = false; }
 }
 async function deleteExternalLink(id) {
   if (!window.confirm('删除这个外部入口？只删入口，不删目标文档。')) return;
