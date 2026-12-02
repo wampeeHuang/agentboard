@@ -1,36 +1,8 @@
-// Compact tool actions and external link draft state.
-var islandOpen = '';
-function closeToolsIsland(restoreFocus) {
-  var previous = islandOpen;
-  islandOpen = '';
-  ['search', 'add'].forEach(function(kind) {
-    var name = kind === 'search' ? 'Search' : 'Add';
-    document.getElementById('island' + name).hidden = true;
-    document.getElementById('island' + name + 'Button').setAttribute('aria-expanded', 'false');
-  });
-  if (restoreFocus && previous) document.getElementById('island' + (previous === 'search' ? 'Search' : 'Add') + 'Button').focus();
-}
-function toggleToolsIsland(kind) {
-  var next = islandOpen === kind ? '' : kind;
-  closeToolsIsland();
-  if (!next) return;
-  islandOpen = next;
-  var name = kind === 'search' ? 'Search' : 'Add';
-  document.getElementById('island' + name).hidden = false;
-  document.getElementById('island' + name + 'Button').setAttribute('aria-expanded', 'true');
-  if (kind === 'search') document.getElementById('searchInput').focus();
-  else document.querySelector('#islandAdd button').focus();
-}
+// External link draft state. 工具条（搜索/新增）的展开收起已交给 shared/action-island.js，
+// 这里只保留「输入即筛」这一件事。
 function updateToolSearch() {
-  var active = !!document.getElementById('searchInput').value.trim();
-  document.getElementById('searchActive').hidden = !active;
-  document.getElementById('islandSearchButton').setAttribute('aria-label', active ? '搜索工具，筛选中' : '搜索工具');
   render();
 }
-function clearToolSearch() { document.getElementById('searchInput').value = ''; updateToolSearch(); document.getElementById('searchInput').focus(); }
-document.addEventListener('click', function(e) { if (!e.target.closest('#toolsIsland')) closeToolsIsland(); });
-document.addEventListener('focusin', function(e) { if (islandOpen && !e.target.closest('#toolsIsland')) closeToolsIsland(); });
-document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && islandOpen) { e.preventDefault(); closeToolsIsland(true); } });
 
 var currentExternalLinks = [], linkPresets = [], linkNameEdited = false, linkIconEdited = false;
 var linksListPage = 0;

@@ -14,26 +14,28 @@
 ├── inspection.json       巡检检查项
 ├── agentboard.config.json 当前数据包指针（本机，gitignored）
 ├── agentboard.config.example.json 数据包指针示例
-├── server.js             REST + Dashboard 装配（:3099）
+├── server.js             REST + Dashboard 装配（127.0.0.1:$PORT）
 ├── start.js              启动入口（kill-port → server.js）
 ├── lib/                  后端核心（双平面共享）
 │   ├── routes.js         REST 路由（/api/*、7 页、挂载 /mcp）→ /api/registry 从真源生成（AI 面）
 │   ├── tool-registry.js  核心逻辑：scanTools 三段验证 / 启停 / 端口查重 / ${AGENTBOARD_DATA} 解析
 │   ├── manifest-schema.js Manifest 契约唯一真相源（字段 / 分类 / 校验）
 │   ├── mcp-http.js       MCP Streamable HTTP（POST /mcp，JSON-RPC 2.0）
-│   ├── mcp-handlers.js   6 个 agentboard_* MCP 工具
+│   ├── mcp-handlers.js   10 个 agentboard_* MCP 工具（只读/控制/直写）
+│   ├── registry-writes.js ★ 唯一写入层：校验→构造→原子落盘（REST/MCP 共用）
+│   ├── runtime-config.js 端口/来源/主机唯一真相源
 │   ├── static.js / api-page.js / self-check.js / ops-log.js / crash-guard.js / tip-schema.js / apps-schema.js / principle-schema.js / brand-drift.js / card-drift.js / tree-drift.js / docs-fresh.js / schema-loader.js
 │   ├── __tests__/        冒烟测试（node:test）
 │   │   ├── helpers.js     测试工具
 │   │   ├── fixtures.js    测试夹具
 │   │   └── smoke.test.js  冒烟入口
 ├── web/                  Dashboard 前端
+├── desktop/               已废弃的托盘宿主（只留源码作写法参考，不参与运行）
 │   ├── index.html        7 页（工具架 / 能力地图 / 我的网站 / 经验日志 / 原则库 / 治理审计 / 说明书）
 │   ├── _tokens.css       品牌 token 唯一银行（换肤改这一个文件）
 │   ├── _style.css        组件 + 页面级样式（引用 _tokens.css 变量）
 │   ├── _script.js        渲染 / 交互
-│   ├── shared/           tips 面板 + 图标资源（tips-panel.css · tips-panel.js · logo-lib.js · icon-lib.js · logos/）
-│   ├── capability-map.svg  能力图谱（全局宪法 tab）
+│   ├── shared/           tips 面板 + 图标（设计系统注册表 ds-icons.js）+ 工具岛（tips-panel.* · action-island.js · ds-icons.js · icon-lib.js · logos/）
 │   └── logo.svg
 ├── .claude/              Claude Code 项目级配置（settings.local.json，仅权限放行，不进版本库）
 ├── data/                 ← 数据包根：可整体复制/搬迁；默认 ~/.agentboard/data
@@ -55,9 +57,12 @@
 
 [generated-inventory:start]
 磁盘文件清单（运行 node scripts/sync-doc-inventory.js 更新）
+  lib/__tests__/ds-icons.test.js
   lib/__tests__/fixtures.js
   lib/__tests__/helpers.js
+  lib/__tests__/link-icons.test.js
   lib/__tests__/smoke.test.js
+  lib/__tests__/standard-writes.test.js
   lib/__tests__/tips-filename.test.js
   lib/__tests__/tips-semantic-filename.test.js
   lib/api-page.js
@@ -66,6 +71,7 @@
   lib/card-drift.js
   lib/crash-guard.js
   lib/docs-fresh.js
+  lib/link-icons.js
   lib/links.js
   lib/manifest-schema.js
   lib/mcp-handlers.js
@@ -74,7 +80,9 @@
   lib/ops-log.js
   lib/paths.js
   lib/principle-schema.js
+  lib/registry-writes.js
   lib/routes.js
+  lib/runtime-config.js
   lib/schema-loader.js
   lib/self-check.js
   lib/static.js
@@ -84,16 +92,22 @@
   web/_script.js
   web/_style.css
   web/_tokens.css
-  web/capability-map.svg
   web/index.html
+  web/link-controls.js
+  web/logo.ico
   web/logo.svg
+  web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/ds-icons.js
   web/shared/icon-lib.js
-  web/shared/logo-lib.js
   web/shared/logos/capability-map.svg
   web/shared/logos/evolution-cat-editor.svg
+  web/shared/logos/excel.svg
   web/shared/logos/inspiration-wall.svg
+  web/shared/logos/microsoft.svg
+  web/shared/logos/powerpoint.svg
+  web/shared/logos/word.svg
   web/shared/tips-panel.css
   web/shared/tips-panel.js
 [generated-inventory:end]
@@ -118,12 +132,15 @@
 
 **双平面架构**: MCP (AI plane) + REST (human plane)，共享同一真相源 `data/tools/*/manifest.json`。
 
-| 平面 | 协议 | 传输 | 消费者 |
-|------|------|------|--------|
-| 工具面 (MCP) | JSON-RPC 2.0 over Streamable HTTP | `lib/mcp-http.js` (POST /mcp) | AI agent (Claude Code, Cursor 等) |
-| 管理面 (REST) | HTTP | `server.js:3099` | 人 (dashboard), 脚本, 外部系统 |
+| 平面 | 协议 | 传输 | 消费者 | 写入规则 |
+|------|------|------|--------|----------|
+| 工具面 (MCP) | JSON-RPC 2.0 over Streamable HTTP | `lib/mcp-http.js` (POST /mcp) | AI agent (Claude Code, Cursor 等) | **校验通过即直写**；不通过回 code + 原因，不设人工审批 |
+| 管理面 (REST) | HTTP | `server.js` (`127.0.0.1:$PORT`) | 人（dashboard） | 直接写，但必须带本机同端口浏览器来源；curl/脚本 403 `WRITE_VIA_MCP_ONLY` |
 
-MCP 工具: `agentboard_list_tools`, `agentboard_get_tool`, `agentboard_start_tool`, `agentboard_stop_tool`, `agentboard_create_tool`, `agentboard_update_tool`。注册在 `~/.claude/settings.json` → `mcpServers.agentboard`。
+**唯一写入层**：所有注册表写入只能经 `lib/registry-writes.js`（校验 → 构造 → 原子落盘）。REST 与 MCP 共用它，禁止在路由或 MCP handler 里再写一份校验。
+**端口真相源**：`lib/runtime-config.js`（`PORT` 环境变量 > `agentboard.config.json:port` > 3099），门禁来源与 MCP Host 白名单都由它派生，禁止再写死端口。
+
+MCP 工具（10 个）：读 `agentboard_list_tools` / `get_tool`；控制 `start_tool` / `stop_tool`；直写 `create_tool` / `update_tool` / `create_app` / `create_tip` / `create_principle` / `manage_link`。写入统一过 `registry-writes.apply()`，失败即报错、不落盘。注册在 `~/.claude/settings.json` → `mcpServers.agentboard`。
 
 工具卡片来源：
 - **manifest.json** — `~/.agentboard/data/tools/*/manifest.json`，一个目录一个工具
@@ -230,6 +247,8 @@ AI agent 通过 **MCP** 调工具（`lib/mcp-http.js`，Streamable HTTP，`POST 
 
 **本机定位**：工具架 ≤500 工具、单用户。不设技术禁用清单——出现真实硬需求就引入，重大技术决策写进 AGENTS.md。
 
+**图标标准**：动作图标只从 `web/shared/ds-icons.js` 取（`<i data-icon="search">` 或 `vviIcon('search')`），不手写 `<svg>`。注册表由 `npm run icons:sync` 从 Vivi 设计系统 `media/icons` 生成，逐文件校验 sha256；要加新图标改 `scripts/sync-ds-icons.js` 的 `WANTED` 再重跑。侧栏品牌插画与卡片 emoji 不在其列。
+
 ## 骨件边界
 
 agentboard 是骨件，不是全部。兄弟骨件各管一段，本骨件只代理/只读，不越界：
@@ -244,7 +263,7 @@ agentboard 是骨件，不是全部。兄弟骨件各管一段，本骨件只代
 
 - 应用资产在 `APP_ROOT`；用户数据在 `DATA_ROOT`（默认 `~/.agentboard/data`，`agentboard.config.json` 可指向别处）。代码不写数据根，数据根不提交。
 - `~/.claude/` 只保留 Claude Code 原生文件（宪法、skills、memory）。Agentboard 可以读、展示、索引，但不写入、不修改、不复制
-- Skills、全局宪法对 Agentboard 是只读索引
+- Skills 对 Agentboard 是只读索引；`~/.claude/`、`~/.codex/`、`~/.dsh/` 里的指令文件一律不写、不比对、不派生
 
 ## 红线
 

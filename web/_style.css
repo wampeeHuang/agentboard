@@ -84,17 +84,18 @@ html.sidebar-collapsed .nav-sub{display:none}
 #page-tools .hero-bar,#page-apps .hero-bar,#page-tips .hero-bar,#page-principles .hero-bar,#page-docs .hero-bar{margin-bottom:0}
 #page-docs{padding-bottom:0}
 
-/* 行1 大搜索框（B站式）：居中、浅灰底、圆角、放大镜SVG在框内右侧 */
+/* 行1 搜索区：统一「按钮点开式」搜索胶囊（标准化 v2，全站一种形态） */
 .search-bar{padding:32px 0 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.search-box{position:relative;width:280px;height:32px;background:var(--paper-tint);border-radius:8px}
-.search-box input{width:100%;height:100%;padding:0 40px 0 16px;background:transparent;border:none;outline:none;font-size:14px;color:var(--text-secondary)}
-.search-box input::placeholder{color:var(--text-muted)}
+/* 全站唯一工具条：深色工具岛（搜索 + 新增同组）。交互由 shared/action-island.js 驱动 */
 .tools-toolbar{gap:16px;flex-wrap:wrap}
-.tools-island{position:relative;display:flex;align-items:center;flex:0 0 auto;height:32px;box-sizing:border-box;padding:2px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--deep);color:var(--on-brand);box-shadow:var(--shadow-card);z-index:15}
+.action-island{position:relative;display:flex;align-items:center;flex:0 0 auto;height:32px;box-sizing:border-box;padding:2px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--deep);color:var(--on-brand);box-shadow:var(--shadow-card);z-index:15}
 .island-button{position:relative;display:flex;align-items:center;gap:7px;height:26px;padding:0 11px;border:0;border-radius:var(--radius-pill);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
 .island-button:hover,.island-button[aria-expanded="true"]{background:var(--green)}
-.island-button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.island-button i{width:6px;height:6px;border-radius:50%;background:var(--yellow)}
+.island-button svg{width:16px;height:16px;fill:currentColor}
+.island-button [data-icon]{display:inline-flex;flex:none}
+.island-menu button [data-icon]{display:inline-flex;vertical-align:-3px;margin-right:6px}
+.island-menu button [data-icon] svg{width:16px;height:16px;fill:currentColor}
+.island-dot{position:absolute;top:3px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--yellow)}
 .island-divider{height:16px;width:1px;background:rgba(var(--paper-rgb),.3)}
 .island-panel{position:absolute;left:0;top:calc(100% + 10px);width:min(340px,calc(100vw - 100px));padding:16px;background:var(--paper);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:0 8px 24px rgba(var(--ink-rgb),.14);animation:island-in .16s ease-out}
 .island-search{padding:0;border:0;border-radius:var(--radius-sm);overflow:hidden}
@@ -104,8 +105,8 @@ html.sidebar-collapsed .nav-sub{display:none}
 .island-menu button{display:block;text-align:left;width:100%;padding:12px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);cursor:pointer;font:inherit;font-size:14px}
 .island-menu button:hover{background:var(--paper-tint)}
 .island-menu button span{display:block;margin-top:4px;font-size:12px;color:var(--text-secondary)}
-.tools-island button:focus-visible,.link-icon-option:focus-visible{outline:2px solid var(--green);outline-offset:3px}
-.island-panel[hidden],.external-links[hidden],.external-link-glyph[hidden],.island-button i[hidden],.link-icon-picker[hidden],.external-link img[hidden],.link-icon-option img[hidden]{display:none}
+.action-island button:focus-visible,.link-icon-option:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.island-panel[hidden],.external-links[hidden],.external-link-glyph[hidden],.island-dot[hidden],.link-icon-picker[hidden],.external-link img[hidden],.link-icon-option img[hidden]{display:none}
 @keyframes island-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.island-panel{animation:none}}
 .external-links{display:flex;align-items:center;gap:0;flex:0 1 auto;flex-wrap:wrap;min-width:0;min-height:32px;box-sizing:border-box;padding:2px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--paper);box-shadow:var(--shadow-card)}
@@ -124,15 +125,15 @@ html.sidebar-collapsed .nav-sub{display:none}
 .external-link-glyph{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:var(--paper-tint);color:var(--green);font-size:14px;line-height:1}
 .external-link-add{width:32px;height:32px;flex:0 0 auto;border:1px dashed var(--border);border-radius:8px;background:var(--paper);color:var(--text-secondary);font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:border-color .15s,color .15s,background .15s}
 .external-link-add:hover{border-color:var(--green);color:var(--green);background:var(--green-soft)}
-.search-ico{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--text-secondary)}
 
-/* 卡片 / 列表 双视图切换（每页独立记忆；列表是叠加模式，不替换卡片） */
-.view-toggle{display:inline-flex;height:32px;flex:0 0 auto;margin-left:auto;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--paper)}
-.view-btn{height:100%;padding:0 13px;border:0;background:transparent;color:var(--text-secondary);font-size:13px;line-height:1;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.view-btn + .view-btn{border-left:1px solid var(--border)}
-.view-btn:hover{background:var(--paper-tint);color:var(--green)}
-.view-btn.active,.view-btn.active:hover{background:var(--green);color:var(--on-brand);font-weight:500}
-.view-btn:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+/* 卡片 / 列表切换：设计系统图标按钮（Vivi DS · vv-icon-button），作为操作岛的末段
+   只画「目标视图」一个图标，点一下换形；深色气泡说明去处 */
+.view-switch{position:relative;flex:0 0 auto;width:32px;height:26px;margin:0 3px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--radius-pill);background:transparent;color:var(--on-brand);cursor:pointer;transition:background .15s,color .15s}
+.view-switch:hover{background:rgba(var(--paper-rgb),.16)}
+.view-switch:focus-visible{outline:2px solid var(--on-brand);outline-offset:2px}
+.view-switch .vs-ico{display:inline-flex}
+.view-switch svg{width:19px;height:19px;fill:currentColor;display:block}
+/* 说明气泡不另造：走站内唯一的 data-tip → .tip-bubble（见 _script.js） */
 
 /* 行2 四色块（B站番剧式）：每块=维度标题+二级标签，浅彩底，8px网格 */
 /* 分类卡片：宽度与间距同工具卡（384 / 32），高基准 96（--dim-h）。
@@ -475,10 +476,6 @@ a.dim-opt{text-decoration:none;display:inline-flex;align-items:center;gap:5px}
 .tip-card .cf.top{flex:1;min-height:0}
 .tip-desc-cell{font-size:12px;line-height:1.5;color:var(--text-secondary);min-width:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
 
-/* 新增按钮（绿方块） */
-.btn-add{width:96px;height:32px;flex-shrink:0;background:var(--green);border:none;color:var(--on-brand);font-size:14px;font-weight:500;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;box-sizing:border-box}
-.btn-add:hover{background:var(--green-deep)}
-
 /* ── markdown 文档渲染（stdBody 写入标准预览共用） ── */
 .std-body{font-size:14px;line-height:1.75;color:var(--ink)}
 .std-body h1{font-size:24px;font-weight:600;margin-bottom:8px}
@@ -725,7 +722,6 @@ html.sidebar-collapsed .storage-pop{left:calc(var(--sidebar-w-collapsed) + 10px)
 ::selection{background:#262B27;color:#F9FBF9}
 
 /* 经验日志按钮对齐其他板块（tips-panel 共享组件是胶囊形，dashboard 内改回方角） */
-#page-tips .btn-add{border-radius:8px;font-size:14px;padding:0}
 .sf-field{margin-bottom:16px}
 .sf-field label{display:block;font-size:12px;color:var(--text-muted);margin-bottom:8px}
 #createSkillModal .modal input[type=text],#createSkillModal .modal select{padding:8px 16px;border-radius:8px}

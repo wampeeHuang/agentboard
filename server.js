@@ -81,14 +81,13 @@ const LOCAL_SKILLS_DIR = paths.LOCAL_SKILLS_DIR;
 const STATE_DIR = paths.STATE_DIR;
 const RUNTIME_DIR = paths.RUNTIME_DIR;
 const CONFIG_DIR = paths.CONFIG_DIR;
-const PREFERRED_PORT = parseInt(process.env.PORT || '3099', 10);
+const runtimeConfig = require('./lib/runtime-config');
 const PLATFORM = process.platform;
 
 function read(p) { try { return fs.readFileSync(p,'utf8'); } catch(_) { return null; } }
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function monogram(name) { var s = (name||'').trim(); var en = s.match(/[A-Za-z][A-Za-z\s]+/); if (en) { var w = en[0].split(/\s+/).filter(Boolean); if (w.length >= 2) return (w[0][0] + w[w.length-1][0]).toUpperCase(); if (w.length === 1 && w[0].length >= 2) return w[0].substring(0,2).toUpperCase(); } var cn = s.replace(/[^一-鿿]/g,''); if (cn.length >= 2) return cn[0] + cn[cn.length-1]; var ascii = s.replace(/[^A-Za-z0-9]/g,''); if (ascii.length >= 2) return ascii.substring(0,2).toUpperCase(); return (s.substring(0,2) || '??').toUpperCase(); }
 function listDirs(p) { try { return fs.readdirSync(p).filter(function(name){ if (name.charAt(0) === '.') return false; try { return fs.statSync(path.join(p, name)).isDirectory(); } catch(_) { return false; } }); } catch(_) { return []; } }
-function openFolder(p) { try { exec('start "" "' + p + '"'); } catch(_) {} }
 
 function openFolder(p) {
   try {
@@ -281,6 +280,29 @@ function startServer() {
     next();
   });
 
+  // ── 写入门禁（标准化 v2）──
+  // 规则只有一条：/api/ 下的写请求必须来自「本机 + 本端口」的浏览器页面。
+  // 所有来源判定都由 lib/runtime-config.js 从实际 PORT 派生——此前写死 3099，
+  // 端口一变（打包后端口冲突/桌面壳指定端口）合法请求也会被 403。
+  // 控制面（start/stop/open）不再豁免：agent 一律走 MCP，curl 不能启停你的进程。
+  // 威胁模型：防手滑、防误用；本机可伪造 Origin，防恶意需操作系统级隔离。
+  var WRITE_METHODS = { POST: 1, PUT: 1, PATCH: 1, DELETE: 1 };
+  app.use(function(req, res, next) {
+    if (!WRITE_METHODS[req.method] || !req.path.startsWith('/api/')) return next();
+    var origin = (req.get('origin') || '').trim();
+    var fetchSite = (req.get('sec-fetch-site') || '').trim();
+    var fromBrowser = runtimeConfig.isLocalOrigin(origin) || fetchSite === 'same-origin';
+    if (!fromBrowser) {
+      logApiCall(req.method, req.path, req.get('user-agent') || '', 403);
+      return res.status(403).json({
+        ok: false,
+        error: 'REST 写端点只服务本机看板页面。agent 的写入与启停请走 MCP 工具（/mcp），或用浏览器打开 ' + runtimeConfig.BASE_URL + ' 操作。',
+        code: 'WRITE_VIA_MCP_ONLY'
+      });
+    }
+    next();
+  });
+
   app.get('/api/links', function(req, res) {
     res.set('Cache-Control', 'no-store');
     res.json({ ok: true, links: links.loadLinks() });
@@ -404,11 +426,12 @@ function startServer() {
     console.error('[agentboard] unhandledRejection:', reason && reason.stack || reason);
   });
 
-  var PORT = process.env.PORT || 3099;
+  // 端口/主机只有一个真相源：lib/runtime-config.js（env PORT > 配置文件 > 3099）
+  var PORT = runtimeConfig.PORT;
   // 绑定回环：不绑 0.0.0.0，局域网不可达（Local-first）
-  app.listen(PORT, '127.0.0.1', function() {
-    opslog.info('server-start', 'server started', { port: PORT, host: '127.0.0.1', pid: process.pid });
-    console.log('Agentboard http://localhost:' + PORT);
+  app.listen(PORT, runtimeConfig.HOST, function() {
+    opslog.info('server-start', 'server started', { port: PORT, host: runtimeConfig.HOST, pid: process.pid });
+    console.log('Agentboard ' + runtimeConfig.BASE_URL);
   });
 
   // self-check: die fast so supervisor can resurrect

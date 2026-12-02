@@ -39,16 +39,29 @@ function isListView(page) {
   var pg = document.getElementById('page-' + page);
   return !!(pg && pg.getAttribute('data-view') === 'list');
 }
+var VIEW_HINTS = {
+  tools: { card: '看图标、描述与完整信息', list: '一屏看更多，按列比较、就地操作' },
+  apps:  { card: '看图标与完整描述', list: '按列比较地址、托管与本地端口' },
+  tips:  { card: '看摘要与完整信息', list: '按标题、类型、领域、作者快速扫读' },
+  principles: { card: '看一句话内容', list: '按类型与文件扫读原则' }
+};
 function applyViewMode(page) {
   var pg = document.getElementById('page-' + page);
   if (!pg) return;
   var mode = getViewMode(page);
   pg.setAttribute('data-view', mode);
-  var btns = pg.querySelectorAll('[data-view-btn]');
-  for (var i = 0; i < btns.length; i++) {
-    var active = btns[i].getAttribute('data-view-btn') === mode;
-    btns[i].classList.toggle('active', active);
-    btns[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+  // 图标按钮（设计系统 vv-icon-button 形态）：只画「目标视图」一个图标，点击即换形，配深色气泡说明
+  var sw = pg.querySelector('[data-view-switch]');
+  if (sw) {
+    var toList = mode !== 'list';
+    var nextLabel = toList ? '列表' : '卡片';
+    var ico = sw.querySelector('.vs-ico');
+    if (ico && window.vviIcon) ico.innerHTML = window.vviIcon(toList ? 'view-list' : 'view-grid');
+    var hint = (VIEW_HINTS[page] || {})[toList ? 'list' : 'card'] || '';
+    var tip = '切换到' + nextLabel + '视图';
+    sw.setAttribute('data-mode', mode);
+    sw.setAttribute('aria-label', (mode === 'list' ? '当前列表视图，' : '当前卡片视图，') + tip + (hint ? '，' + hint : ''));
+    sw.setAttribute('data-tip', tip);
   }
 }
 function applyAllViewModes() { VIEW_PAGE_IDS.forEach(applyViewMode); }
@@ -57,6 +70,10 @@ function setViewMode(page, mode) {
   try { localStorage.setItem('agentboard-view-' + page, m); } catch (_) {}
   applyViewMode(page);
   rerenderView(page);
+}
+// 单图标按钮：点一下在卡片/列表之间来回切
+function toggleViewMode(page) {
+  setViewMode(page, getViewMode(page) === 'list' ? 'card' : 'list');
 }
 function rerenderView(page) {
   if (page === 'tools') render();
@@ -147,7 +164,8 @@ function setDimFilter(key, val) {
 }
 function resetDims() {
   domainFilter = 'all'; accFilter = 'all'; stateFilter = 'all';
-  var s = document.getElementById('searchInput'); if (s) s.value = '';
+  var s = document.getElementById('searchInput');
+  if (s) { s.value = ''; if (window.ActionIsland) window.ActionIsland.sync(s); }
   buildDimBlocks();
   render();
   syncDimHash();
@@ -267,29 +285,41 @@ function linkIconUrl(icon) { return /^icon-[a-f0-9]{64}\./.test(icon) ? '/api/li
 function linkIconMarkup(icon) {
   icon = safeLinkIcon(icon);
   var glyph = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 8l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(2 0) scale(.83 1)"/></svg>';
-  return icon ? '<img src="' + escAttr(linkIconUrl(icon)) + '" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="external-link-glyph" hidden>' + glyph + '</span>' : '<span class="external-link-glyph">' + glyph + '</span>';
+  // 明确宽高 + 异步解码：图未到时盒子已占位，不会把工具栏顶一下
+  return icon ? '<img src="' + escAttr(linkIconUrl(icon)) + '" alt="" width="20" height="20" decoding="async" fetchpriority="high" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="external-link-glyph" hidden>' + glyph + '</span>' : '<span class="external-link-glyph">' + glyph + '</span>';
 }
 function externalAddBtnHtml() {
   return '<button type="button" class="external-link-add" id="addExternalLink" title="添加外部链接" aria-label="添加外部链接" onclick="openLinksModal()">＋</button>';
 }
-async function loadExternalLinks() {
+var LINKS_CACHE_KEY = 'agentboard-links-v1';
+function externalLinksHtml(list) {
+  return list.map(function(l) {
+    var ico = linkIconMarkup(safeLinkIcon(l.icon));
+    return '<a class="external-link" href="' + escAttr(l.url) + '" target="_blank" rel="noopener noreferrer" title="' + escAttr(l.label) + '">' +
+      '<span class="external-link-ico">' + ico + '</span><span>' + escHtml(l.label) + '</span></a>';
+  }).join('');
+}
+function loadExternalLinks() {
   var box = document.getElementById('externalLinks');
   if (!box) return;
-  var html = '';
-  try {
-    var res = await fetch('/api/links', { cache: 'no-store' });
-    var data = await res.json();
-    var list = data && data.ok && Array.isArray(data.links) ? data.links : [];
-    html = list.map(function(l) {
-      var icon = safeLinkIcon(l.icon);
-      var ico = linkIconMarkup(icon);
-      var target = ' target="_blank" rel="noopener noreferrer"';
-      return '<a class="external-link" href="' + escAttr(l.url) + '"' + target + ' title="' + escAttr(l.label) + '">' +
-        '<span class="external-link-ico">' + ico + '</span><span>' + escHtml(l.label) + '</span></a>';
-    }).join('');
-  } catch (_) {}
-  box.innerHTML = html + externalAddBtnHtml();
-  box.hidden = false;
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem(LINKS_CACHE_KEY) || 'null'); } catch (_) {}
+  // 先用手上的一份把工具条画完（含图标），再去取真值——避免"岛早就在、入口后补上来"
+  if (Array.isArray(cached) && cached.length) {
+    box.innerHTML = externalLinksHtml(cached) + externalAddBtnHtml();
+    box.hidden = false;
+  }
+  fetch('/api/links', { cache: 'no-store' })
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      var list = data && data.ok && Array.isArray(data.links) ? data.links : [];
+      try { localStorage.setItem(LINKS_CACHE_KEY, JSON.stringify(list)); } catch (_) {}
+      if (JSON.stringify(list) !== JSON.stringify(cached)) {
+        box.innerHTML = externalLinksHtml(list) + externalAddBtnHtml();
+      }
+      box.hidden = false;
+    })
+    .catch(function () { if (!Array.isArray(cached)) box.hidden = false; });
 }
 
 /* ── 外部入口管理 ── */
@@ -1772,6 +1802,8 @@ function applyHash() {
   var seg = h.split('/');
   var page = seg[0];
   var pg = document.getElementById('page-' + page);
+  // 旧书签可能指向已退役的页：回落首页，不把无效 hash 留在地址栏
+  if (!pg) { showPage('tools'); return; }
   applyingHash = true;
   try { if (pg) showPage(page); } finally { applyingHash = false; }
   if (page !== 'tools' || !seg[1]) return;

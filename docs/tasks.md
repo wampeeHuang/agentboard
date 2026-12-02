@@ -9,6 +9,7 @@
 | 33 | 待做 | live 卡重构（设计基准 card-data-contract.md；card-v2.html 原型已删 2026-08-26） |
 | 34 | 已完成 | 左侧导航 + 子页前端原型（`web/_proto/dashboard-leftnav.html`） |
 | 35 | 待做 | 自启动剥离 registry：删自启动 tab + 工具架卡片补自启徽标 |
+| 36 | 待做 | 网站数据看板 P1（零凭证：探测 + 陈旧度 + KPI 一屏），规划见 docs/site-metrics-dashboard-plan.md |
 
 ## 活动线程
 
@@ -30,3 +31,4 @@
 - **注册表 → 系统规范**：`/registry` 页含 3 tab（自启动 / 设计规范 / 工程规范）。自启动本质是工具属性，应归工具架卡片层，registry 剥离后只剩 2 份规范，改名"系统规范"。两份规范（design-spec/repo-spec）是 agentboard 自身的设计+工程约定（非仅工具），静态 md 落盘 `docs/`。
 - **命名已落地**：原型 nav + 真 dashboard header 链接（`index.html:40`）已改"系统规范"，title 改"设计规范 + 工程规范"。
 - **自启动机制现状**：manifest `autoStart`（卡片编辑表单 index.html:283）= 声明层，从不写 Startup 文件夹；registry 自启动 tab = 扫描 Windows Startup + `~/.agentboard/` bat/vbs/ps1（落地层）。两层互不写入，会漂移。→ 归并方案见任务 #35。
+

@@ -19,7 +19,9 @@ AI AGENT REFERENCE — 工具架 Agentboard
 API:     GET /api/tools     → 全部工具清单 JSON {ok, tools:[{id,name,description,category,port,ports,url,running,state,stateDetail,recovery,missingFields,startCommand,stopCommand,apiBase,projectPath,icon,version,order}]}
 API:     GET /api/apps      → 公网应用注册表 JSON {ok, apps:[...]}（apps/ 一个应用一个 {id}.json）
 API:     GET /api/tips      → 经验日志 JSON {ok, tips:[{file,title,desc,type}]}（tips/*.md）
-ACTION:  POST /api/tools/start/:id   POST /api/tools/stop/:id
+MCP:     POST /mcp          → 10 个工具（读 / 启停 / 直写）。写入请走 MCP：
+                             写端点由 Origin 门禁保护，curl 直调 /api 会 403 WRITE_VIA_MCP_ONLY。
+                             写入 = 先过唯一写入层校验，通过即落盘；不通过返回具体原因，无人工审批。
 PAGES:   #page-tools(工具架)  #page-capabilities(能力地图)  #page-apps(我的网站)  #page-tips(经验日志)  #page-principles(原则库)  #page-audit(治理审计)  #page-docs(说明书 iframe /manual，页序最底)
 API:     GET /api/principles → 原则库 JSON {ok, principles:[{file,title,desc,type}]}（principles/*.md）
 API:     POST/PUT/DELETE /api/principles[/:file] → 新增/编辑/删除原则（CONSTITUTION.md 受保护）
@@ -84,23 +86,23 @@ OCR:  Tesseract OCR (pytesseract)
       <div class="hero-sub">本机工具架 一份真相，两个平面</div>
     </div>
     <div class="search-bar tools-toolbar">
-      <div class="tools-island" id="toolsIsland">
-        <button type="button" id="islandSearchButton" class="island-button" aria-label="搜索工具" aria-expanded="false" aria-controls="islandSearch" onclick="toggleToolsIsland('search')"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 5 5"/></svg><span>搜索</span><i id="searchActive" hidden></i></button>
+      <div class="action-island" id="toolsIsland" data-island>
+        <button type="button" class="island-button" data-island-toggle="search" data-label="搜索工具" aria-label="搜索工具" aria-expanded="false" aria-controls="islandSearch"><i data-icon="search"></i><span>搜索</span><i class="island-dot" hidden></i></button>
         <span class="island-divider"></span>
-        <button type="button" id="islandAddButton" class="island-button" aria-expanded="false" aria-controls="islandAdd" onclick="toggleToolsIsland('add')"><span aria-hidden="true">＋</span><span>新增</span></button>
+        <button type="button" class="island-button" data-island-toggle="menu" aria-label="新增" aria-expanded="false" aria-controls="islandAdd"><i data-icon="add"></i><span>新增</span></button>
         <div class="island-panel island-search" id="islandSearch" hidden>
           <input id="searchInput" type="search" aria-label="搜索工具" placeholder="搜索工具…" oninput="updateToolSearch()">
         </div>
         <div class="island-panel island-menu" id="islandAdd" hidden>
-          <button type="button" onclick="closeToolsIsland();openToolForm(null,'new')">＋ 新增工具<span>注册本机工具或服务</span></button>
-          <button type="button" onclick="closeToolsIsland();openLinksModal()">↗ 外部入口<span>添加或管理常用网页链接</span></button>
+          <button type="button" onclick="openToolForm(null,'new')"><i data-icon="add"></i> 新增工具<span>注册本机工具或服务</span></button>
+          <button type="button" onclick="openLinksModal()"><i data-icon="external"></i> 外部入口<span>添加或管理常用网页链接</span></button>
         </div>
+        <span class="island-divider"></span>
+        <button type="button" class="view-switch" data-view-switch="tools" aria-label="切换视图" onclick="toggleViewMode('tools')">
+          <i class="vs-ico" aria-hidden="true"></i>
+        </button>
       </div>
       <div id="externalLinks" class="external-links" role="group" aria-label="外部入口" hidden></div>
-      <div class="view-toggle" role="group" aria-label="工具视图切换">
-        <button type="button" class="view-btn" data-view-btn="card" aria-pressed="true" title="卡片视图：看图标、描述与完整信息" onclick="setViewMode('tools','card')">卡片</button>
-        <button type="button" class="view-btn" data-view-btn="list" aria-pressed="false" title="列表视图：一屏看更多，按列比较、就地操作" onclick="setViewMode('tools','list')">列表</button>
-      </div>
     </div>
     <div class="dim-blocks tools-dims" id="dimBlocks"></div>
     <div class="tool-grid" id="toolGrid"></div>
@@ -121,10 +123,12 @@ OCR:  Tesseract OCR (pytesseract)
       <div class="hero-sub">已部署的公网网站 点开直达</div>
     </div>
     <div class="apps-bar">
-      <button class="btn-add" onclick="openAppModal()">+ 添加网站</button>
-      <div class="view-toggle" role="group" aria-label="网站视图切换">
-        <button type="button" class="view-btn" data-view-btn="card" aria-pressed="true" title="卡片视图：看图标与完整描述" onclick="setViewMode('apps','card')">卡片</button>
-        <button type="button" class="view-btn" data-view-btn="list" aria-pressed="false" title="列表视图：按列比较地址、托管与本地端口" onclick="setViewMode('apps','list')">列表</button>
+      <div class="action-island" data-island>
+        <button type="button" class="island-button" onclick="openAppModal()"><i data-icon="add"></i><span>新增网站</span></button>
+        <span class="island-divider"></span>
+        <button type="button" class="view-switch" data-view-switch="apps" aria-label="切换视图" onclick="toggleViewMode('apps')">
+          <i class="vs-ico" aria-hidden="true"></i>
+        </button>
       </div>
     </div>
     <div class="dim-blocks" id="appDimBlocks"></div>
@@ -139,14 +143,17 @@ OCR:  Tesseract OCR (pytesseract)
       <div class="hero-sub">踩坑沉淀 同一坑不踩第二次</div>
     </div>
     <div class="search-bar">
-      <button class="btn-add" data-tip-open>+ 新增日志</button>
-      <div class="search-box">
-        <input id="tipSearch" data-tip-search placeholder="搜索标题或描述…">
-        <svg class="search-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="14.2" y1="14.2" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </div>
-      <div class="view-toggle" role="group" aria-label="日志视图切换">
-        <button type="button" class="view-btn" data-view-btn="card" aria-pressed="true" title="卡片视图：看摘要与完整信息" onclick="setViewMode('tips','card')">卡片</button>
-        <button type="button" class="view-btn" data-view-btn="list" aria-pressed="false" title="列表视图：按标题、类型、领域、作者快速扫读" onclick="setViewMode('tips','list')">列表</button>
+      <div class="action-island" data-island>
+        <button type="button" class="island-button" data-island-toggle="search" data-label="搜索日志" aria-label="搜索日志" aria-expanded="false" aria-controls="tipSearchPanel"><i data-icon="search"></i><span>搜索</span><i class="island-dot" hidden></i></button>
+        <span class="island-divider"></span>
+        <button type="button" class="island-button" data-tip-open><i data-icon="add"></i><span>新增日志</span></button>
+        <div class="island-panel island-search" id="tipSearchPanel" hidden>
+          <input id="tipSearch" data-tip-search placeholder="搜索标题或描述…" autocomplete="off">
+        </div>
+        <span class="island-divider"></span>
+        <button type="button" class="view-switch" data-view-switch="tips" aria-label="切换视图" onclick="toggleViewMode('tips')">
+          <i class="vs-ico" aria-hidden="true"></i>
+        </button>
       </div>
     </div>
     <div class="dim-blocks tip-dims" id="tipDimBlocks"></div>
@@ -161,14 +168,17 @@ OCR:  Tesseract OCR (pytesseract)
       <div class="hero-sub">决策框架，不是踩坑记录。做决定前主动调用，不是出问题后查阅</div>
     </div>
     <div class="search-bar">
-      <button class="btn-add" onclick="openNewPrinc()">+ 新增原则</button>
-      <div class="search-box">
-        <input id="princSearch" placeholder="搜索标题或内容…" oninput="renderPrinciples()">
-        <svg class="search-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="14.2" y1="14.2" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </div>
-      <div class="view-toggle" role="group" aria-label="原则视图切换">
-        <button type="button" class="view-btn" data-view-btn="card" aria-pressed="true" title="卡片视图：看一句话内容" onclick="setViewMode('principles','card')">卡片</button>
-        <button type="button" class="view-btn" data-view-btn="list" aria-pressed="false" title="列表视图：按类型与文件扫读原则" onclick="setViewMode('principles','list')">列表</button>
+      <div class="action-island" data-island>
+        <button type="button" class="island-button" data-island-toggle="search" data-label="搜索原则" aria-label="搜索原则" aria-expanded="false" aria-controls="princSearchPanel"><i data-icon="search"></i><span>搜索</span><i class="island-dot" hidden></i></button>
+        <span class="island-divider"></span>
+        <button type="button" class="island-button" onclick="openNewPrinc()"><i data-icon="add"></i><span>新增原则</span></button>
+        <div class="island-panel island-search" id="princSearchPanel" hidden>
+          <input id="princSearch" placeholder="搜索标题或内容…" autocomplete="off" oninput="renderPrinciples()">
+        </div>
+        <span class="island-divider"></span>
+        <button type="button" class="view-switch" data-view-switch="principles" aria-label="切换视图" onclick="toggleViewMode('principles')">
+          <i class="vs-ico" aria-hidden="true"></i>
+        </button>
       </div>
     </div>
     <div class="dim-blocks tip-dims" id="princDimBlocks"></div>
@@ -183,7 +193,9 @@ OCR:  Tesseract OCR (pytesseract)
       <div class="hero-sub">手动巡检——工具格式 / 品牌配色 / 文档目录，三处是否跑偏</div>
     </div>
     <div class="search-bar">
-      <button class="btn-add" onclick="runAudit()">▶ 开始巡检</button>
+      <div class="action-island" data-island>
+        <button type="button" class="island-button" onclick="runAudit()"><i data-icon="start-task"></i><span>开始巡检</span></button>
+      </div>
       <span class="audit-status" id="auditStatus"></span>
       <span class="audit-ts" id="auditTs"></span>
     </div>
@@ -335,7 +347,8 @@ window.TIPS_CFG = {
 </script>
 <script src="/shared/tips-panel.js"></script>
 <script src="/shared/icon-lib.js"></script>
-<script src="/shared/logo-lib.js"></script>
+<script src="/shared/ds-icons.js"></script>
+<script src="/shared/action-island.js"></script>
 <script src="/_script.js"></script>
 <script src="/link-controls.js"></script>
 <script src="/shared/back-to-top.js"></script>

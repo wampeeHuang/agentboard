@@ -2,24 +2,22 @@
   "name": "agentboard",
   "version": "1.0.0",
   "description": "Filesystem-as-registry toolchain control plane for AI agents. Auto-discovers tools from manifest.json, checks port status, one-click start/stop.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wampeeHuang/agentboard.git"
+  },
+  "license": "MIT",
   "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
     "init": "node scripts/init-data.js",
     "data:move": "node scripts/data-move.js",
     "test": "node --test \"lib/__tests__/*.test.js\"",
-    "coverage": "c8 --include=\"lib/**/*.js\" --include=\"server.js\" --exclude=\"lib/__tests__/**\" node --test \"lib/__tests__/*.test.js\""
-  },
-  "keywords": [
-    "ai-agent",
-    "tool-dashboard",
-    "control-plane",
-    "toolchain",
-    "homelab"
-  ],
-  "license": "MIT",
-  "engines": {
-    "node": ">=18"
+    "coverage": "c8 --include=\"lib/**/*.js\" --include=\"server.js\" --exclude=\"lib/__tests__/**\" node --test \"lib/__tests__/*.test.js\"",
+    "icons:sync": "node scripts/sync-ds-icons.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
@@ -27,5 +25,12 @@
   },
   "devDependencies": {
     "c8": "^12.0.0"
-  }
+  },
+  "keywords": [
+    "ai-agent",
+    "tool-dashboard",
+    "control-plane",
+    "toolchain",
+    "homelab"
+  ]
 }

@@ -22,7 +22,9 @@ for(const source of treeSources()) {
   const block=start+'\n磁盘文件清单（运行 node scripts/sync-doc-inventory.js 更新）\n'+files.map(f=>'  '+f).join('\n')+'\n'+end;
   const old=fs.readFileSync(source.path,'utf8');
   let base=old;
-  if(base.includes(start)) {
+  // README contains multiple architecture trees. Remove every old generated
+  // block before rebuilding each tree, otherwise each run appends duplicates.
+  while(base.includes(start)) {
     const a=base.indexOf(start),b=base.indexOf(end,a);
     if(b<0)throw Error('Unclosed inventory marker: '+source.name);
     base=base.slice(0,a)+base.slice(b+end.length);

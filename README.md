@@ -12,6 +12,7 @@ Agentboard is a local tool control plane. Drop a `manifest.json` in the `tools/`
 
 **卡片 / 列表双视图。** 工具架、我的网站、经验日志、原则库右上角可切换：卡片看识别信息，列表一屏看更多行、按列比较状态与入口，并就地操作。两种视图共用筛选和动作，选择按页面记住；工具架和我的网站的列表首列带六点手柄，可直接拖拽排序。
 
+
 **人也看，AI 也调。** 同一个工具注册表，浏览器里是可视仪表盘，API 和 MCP 协议给 AI agent 调用。人点按钮，AI 调接口——同一份真相，两个平面。
 
 **文件即注册，无数据库。** 在 `tools/` 下建目录、放 manifest.json，工具就上架了。删掉目录就下架。没有中心配置，没有 YAML 编排。
@@ -93,7 +94,7 @@ Or create a directory and manifest manually:
 ├── inspection.json        巡检检查项
 ├── agentboard.config.json 当前数据包指针（本机，gitignored）
 ├── agentboard.config.example.json 数据包指针示例
-├── server.js              REST + Dashboard 装配（:3099）
+├── server.js              REST + Dashboard 装配（127.0.0.1:$PORT）
 ├── start.js               启动入口（kill-port → server.js）
 ├── lib/                   后端核心（双平面共享）
 │   ├── routes.js          REST 路由（/api/*、7 页、挂载 /mcp）
@@ -102,6 +103,7 @@ Or create a directory and manifest manually:
 │   ├── mcp-http.js        MCP Streamable HTTP（POST /mcp）
 │   └── __tests__/         冒烟测试（node:test）
 ├── web/                   Dashboard 前端
+├── desktop/               已废弃的托盘宿主（只留源码作写法参考，不参与运行）
 ├── .claude/               Claude Code 项目级配置（不进版本库）
 ├── data/                  数据包根（可整体复制/搬迁；默认 ~/.agentboard/data）
 │   ├── agentboard-data.json  数据包清单
@@ -122,9 +124,12 @@ Or create a directory and manifest manually:
 
 [generated-inventory:start]
 磁盘文件清单（运行 node scripts/sync-doc-inventory.js 更新）
+  lib/__tests__/ds-icons.test.js
   lib/__tests__/fixtures.js
   lib/__tests__/helpers.js
+  lib/__tests__/link-icons.test.js
   lib/__tests__/smoke.test.js
+  lib/__tests__/standard-writes.test.js
   lib/__tests__/tips-filename.test.js
   lib/__tests__/tips-semantic-filename.test.js
   lib/api-page.js
@@ -133,6 +138,7 @@ Or create a directory and manifest manually:
   lib/card-drift.js
   lib/crash-guard.js
   lib/docs-fresh.js
+  lib/link-icons.js
   lib/links.js
   lib/manifest-schema.js
   lib/mcp-handlers.js
@@ -141,7 +147,9 @@ Or create a directory and manifest manually:
   lib/ops-log.js
   lib/paths.js
   lib/principle-schema.js
+  lib/registry-writes.js
   lib/routes.js
+  lib/runtime-config.js
   lib/schema-loader.js
   lib/self-check.js
   lib/static.js
@@ -151,16 +159,22 @@ Or create a directory and manifest manually:
   web/_script.js
   web/_style.css
   web/_tokens.css
-  web/capability-map.svg
   web/index.html
+  web/link-controls.js
+  web/logo.ico
   web/logo.svg
+  web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/ds-icons.js
   web/shared/icon-lib.js
-  web/shared/logo-lib.js
   web/shared/logos/capability-map.svg
   web/shared/logos/evolution-cat-editor.svg
+  web/shared/logos/excel.svg
   web/shared/logos/inspiration-wall.svg
+  web/shared/logos/microsoft.svg
+  web/shared/logos/powerpoint.svg
+  web/shared/logos/word.svg
   web/shared/tips-panel.css
   web/shared/tips-panel.js
 [generated-inventory:end]
@@ -211,12 +225,12 @@ Agentboard stops when you close the terminal. To keep it alive:
 
 ## Dual-plane Architecture
 
-| Plane | Protocol | Entry | Consumer |
-|-------|----------|-------|----------|
-| **Human** | REST HTTP | `http://localhost:3099` | Browser dashboard |
-| **AI Agent** | MCP JSON-RPC over Streamable HTTP | `lib/mcp-http.js` (POST `/mcp`) | Claude Code, Cursor, Windsurf, etc. |
+| Plane | Protocol | Entry | Consumer | Write rule |
+|-------|----------|-------|----------|------------|
+| **Human** | REST HTTP | `http://127.0.0.1:$PORT` | Browser dashboard | writes directly; requires a same-port browser origin |
+| **AI Agent** | MCP JSON-RPC over Streamable HTTP | `lib/mcp-http.js` (POST `/mcp`) | Claude Code, Cursor, Windsurf, etc. | **write-through**: validated and applied immediately; errors returned, no human approval queue |
 
-Both planes share one truth source: `tools/{id}/manifest.json`. Change a file, both planes see it instantly.
+Both planes share one truth source: `tools/{id}/manifest.json`. All registry writes go through a single layer — `lib/registry-writes.js` (validate → build → atomic write) — so no channel can bypass schema. Port, allowed origins and MCP hosts come from `lib/runtime-config.js`; nothing hardcodes 3099.
 
 > 当前作者机的默认部署是 `APP_ROOT = ~/.agentboard`，`DATA_ROOT = ~/.agentboard/data`。独立安装时应用代码在 `APP_ROOT`，个人数据在 `DATA_ROOT`（默认 `APP_ROOT/data`）；见 [docs/DATA-BOUNDARY.md](docs/DATA-BOUNDARY.md)。
 
@@ -230,14 +244,14 @@ Both planes share one truth source: `tools/{id}/manifest.json`. Change a file, b
 ├── AGENTS.md               治理宪法（架构 / 原则 / 边界）
 ├── CLAUDE.md              Claude 适配层（@AGENTS.md）
 ├── inspection.json        巡检检查项
-├── server.js              REST + Dashboard 装配（:3099）
+├── server.js              REST + Dashboard 装配（127.0.0.1:$PORT）
 ├── start.js               启动入口（kill-port → server.js）
 ├── lib/                   后端核心（双平面共享）
 │   ├── routes.js          REST 路由（/api/*、7 页、挂载 /mcp）→ /api/registry 从真源生成（AI 面）
 │   ├── tool-registry.js   核心逻辑：scanTools 三段验证 / 启停 / 端口查重
 │   ├── manifest-schema.js Manifest 契约唯一真相源（字段 / 分类 / 校验）
 │   ├── mcp-http.js        MCP Streamable HTTP（POST /mcp，JSON-RPC 2.0）
-│   ├── mcp-handlers.js    6 个 agentboard_* MCP 工具
+│   ├── mcp-handlers.js    10 个 agentboard_* MCP 工具（只读/控制/直写）
 │   ├── static.js / api-page.js / self-check.js / ops-log.js / crash-guard.js / tip-schema.js / apps-schema.js / principle-schema.js / brand-drift.js / card-drift.js / tree-drift.js / docs-fresh.js / schema-loader.js
 │   ├── __tests__/         冒烟测试（node:test）
 │   │   ├── helpers.js      测试工具
@@ -248,8 +262,7 @@ Both planes share one truth source: `tools/{id}/manifest.json`. Change a file, b
 │   ├── _tokens.css        品牌 token 唯一银行（换肤改这一个文件）
 │   ├── _style.css         组件 + 页面级样式（引用 _tokens.css 变量）
 │   ├── _script.js         渲染 / 交互
-│   ├── shared/            tips 面板 + 图标资源（tips-panel.css · tips-panel.js · logo-lib.js · icon-lib.js · logos/）
-│   ├── capability-map.svg  能力图谱（全局宪法 tab）
+│   ├── shared/            tips 面板 + 图标资源（tips-panel.css · tips-panel.js · icon-lib.js · ds-icons.js · logos/）
 │   └── logo.svg
 ├── tools/                 工具架卡（宪法 = AGENTS.md；形状 = lib/manifest-schema.js）
 ├── apps/                  我的网站卡（宪法 = apps/CONSTITUTION.md；形状 = lib/apps-schema.js）
@@ -264,9 +277,12 @@ Both planes share one truth source: `tools/{id}/manifest.json`. Change a file, b
 
 [generated-inventory:start]
 磁盘文件清单（运行 node scripts/sync-doc-inventory.js 更新）
+  lib/__tests__/ds-icons.test.js
   lib/__tests__/fixtures.js
   lib/__tests__/helpers.js
+  lib/__tests__/link-icons.test.js
   lib/__tests__/smoke.test.js
+  lib/__tests__/standard-writes.test.js
   lib/__tests__/tips-filename.test.js
   lib/__tests__/tips-semantic-filename.test.js
   lib/api-page.js
@@ -275,6 +291,7 @@ Both planes share one truth source: `tools/{id}/manifest.json`. Change a file, b
   lib/card-drift.js
   lib/crash-guard.js
   lib/docs-fresh.js
+  lib/link-icons.js
   lib/links.js
   lib/manifest-schema.js
   lib/mcp-handlers.js
@@ -283,7 +300,9 @@ Both planes share one truth source: `tools/{id}/manifest.json`. Change a file, b
   lib/ops-log.js
   lib/paths.js
   lib/principle-schema.js
+  lib/registry-writes.js
   lib/routes.js
+  lib/runtime-config.js
   lib/schema-loader.js
   lib/self-check.js
   lib/static.js
@@ -293,16 +312,22 @@ Both planes share one truth source: `tools/{id}/manifest.json`. Change a file, b
   web/_script.js
   web/_style.css
   web/_tokens.css
-  web/capability-map.svg
   web/index.html
+  web/link-controls.js
+  web/logo.ico
   web/logo.svg
+  web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/ds-icons.js
   web/shared/icon-lib.js
-  web/shared/logo-lib.js
   web/shared/logos/capability-map.svg
   web/shared/logos/evolution-cat-editor.svg
+  web/shared/logos/excel.svg
   web/shared/logos/inspiration-wall.svg
+  web/shared/logos/microsoft.svg
+  web/shared/logos/powerpoint.svg
+  web/shared/logos/word.svg
   web/shared/tips-panel.css
   web/shared/tips-panel.js
 [generated-inventory:end]
