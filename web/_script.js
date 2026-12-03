@@ -17,6 +17,7 @@ var cronState = null;
 var domainFilter = 'all'; // 功能分类
 var accFilter = 'all';    // 接入形态
 var stateFilter = 'all';  // 状态
+var expandedToolDim = 'category';
 var appsData = null;
 var appFilters = { dev: 'all', host: 'all', scope: 'all' };
 var APP_DIMS = [
@@ -88,8 +89,8 @@ var dimCatValues = null;   // schema categoryValues
 var dimCatTips = {};       // schema categoryDefinitions[].desc（悬停气泡）
 var DIMS = [
   { key:'category', label:'功能分类', cls:'fn',     bg:'#74A63F', tip:'按工具干什么筛选。取值与编辑表单同源（schema），悬停看每类定义' },
-  { key:'acc',      label:'接入形态', cls:'acc',    bg:'#FFFFFF', tip:'按怎么用筛选：有没有 Web 界面 / 命令行 / 纯 API', values:['网页界面','命令行','API 调用'] },
-  { key:'state',    label:'状态',     cls:'status', bg:'#EEF4EF', tip:'按运行可用性筛选：现在能不能用', values:['运行中','已停止','已停用','仅接入'] }
+  { key:'acc',      label:'使用方式', cls:'acc',    bg:'#FFFFFF', tip:'按怎么用筛选', values:['网页界面','命令行','API 调用','文件夹'] },
+  { key:'state',    label:'状态',     cls:'status', bg:'#EEF4EF', tip:'按当前检测结果筛选', values:['运行中','已停止','处理中','需要处理','已停用','仅接入'] }
 ];
 var ACC_TIPS = {
   '网页界面':'有 Web 界面，点卡片「打开」直接进入',
@@ -128,8 +129,11 @@ function getToolAcc(t) {
 }
 
 function stateLabelOf(state, t) {
+  if (['broken','incomplete','orphan','stale_path','start_failed'].indexOf(state) !== -1) return '需要处理';
+  if (state === 'disabled') return '已停用';
+  if (state === 'starting' || state === 'halting') return '处理中';
   if (t && isApiOnly(t)) return '仅接入';
-  if (state === 'running' || state === 'starting') return '运行中';
+  if (state === 'running') return '运行中';
   if (state === 'disabled') return '已停用';
   return '已停止'; // stopped / halting / broken / incomplete / orphan / stale_path / start_failed
 }
@@ -139,25 +143,58 @@ function isDimActive(key, val) {
 }
 function buildDimBlocks() {
   var grid = document.getElementById('dimBlocks'); if (!grid) return;
-  var html = '';
+  var tabs = document.getElementById('toolDimTabs'); if (!tabs) return;
+  if (dimCatValues && domainFilter !== 'all' && dimCatValues.indexOf(domainFilter) === -1) domainFilter = 'all';
+  tabs.innerHTML = '';
+  grid.replaceChildren();
   DIMS.forEach(function(d){
-    var dimTip = d.tip ? ' data-tip="' + escAttr(d.tip) + '"' : '';
-    html += '<div class="dim-block dim-' + d.cls + '" style="--b:' + d.bg + '"><div class="dim-block-title"' + dimTip + '>' + d.label + '<span class="dim-arr">></span></div><div class="dim-block-opts">';
-    // 分类取值来自 schema；hash 残留已删分类 → 自愈复位
-    var vals = d.key === 'category' ? (dimCatValues || []) : d.values;
-    if (d.key === 'category' && dimCatValues && domainFilter !== 'all' && dimCatValues.indexOf(domainFilter) === -1) domainFilter = 'all';
-    vals.forEach(function(v){
+    var current = d.key === 'category' ? domainFilter : d.key === 'acc' ? accFilter : stateFilter;
+    var tab = document.createElement('button');
+    tab.type = 'button'; tab.className = 'island-button dim-tab';
+    tab.id = 'tool-dim-' + d.key;
+    tab.textContent = d.key === 'category' ? '功能' : d.label;
+    tab.title = d.label + '：' + (current === 'all' ? '全部' : current);
+    tab.setAttribute('aria-pressed', String(expandedToolDim === d.key));
+    tab.setAttribute('aria-controls', 'dimBlocks');
+    tab.onclick = function(){
+      if (window.ActionIsland) window.ActionIsland.close();
+      expandedToolDim = d.key;
+      buildDimBlocks(); document.getElementById(tab.id).focus();
+    };
+    tabs.appendChild(tab);
+    if (expandedToolDim !== d.key) return;
+    grid.setAttribute('aria-label', d.label + '选项');
+    ['all'].concat(d.key === 'category' ? (dimCatValues || []) : d.values).forEach(function(v){
+      var option = document.createElement('button');
+      option.type = 'button'; option.className = 'subfilter-option';
+      option.textContent = v === 'all' ? '全部' : v;
+      option.setAttribute('aria-pressed', String(current === v));
       var tip = d.key === 'category' ? dimCatTips[v] : d.key === 'acc' ? ACC_TIPS[v] : STATE_TIPS[v];
-      html += '<span class="dim-opt' + (isDimActive(d.key, v) ? ' active' : '') + '"' + (tip ? ' data-tip="' + escAttr(tip) + '"' : '') + ' onclick="setDimFilter(\'' + d.key + '\',\'' + v + '\')">' + v + '</span>';
+      if (tip) option.title = tip;
+      option.onclick = function(){
+        var index = Array.prototype.indexOf.call(grid.children, option);
+        setDimFilter(d.key, v);
+        if (grid.children[index]) grid.children[index].focus();
+      };
+      grid.appendChild(option);
     });
-    html += '</div></div>';
   });
-  grid.innerHTML = html;
+  grid.hidden = !expandedToolDim;
+  var old = document.getElementById('toolsClearFilters'); if (old) old.remove();
+  if (domainFilter !== 'all' || accFilter !== 'all' || stateFilter !== 'all' || getSearchTerm()) {
+    var clear = document.createElement('button'); clear.type = 'button';
+    clear.id = 'toolsClearFilters'; clear.className = 'island-button';
+    clear.innerHTML = window.vviIcon('refresh');
+    clear.setAttribute('aria-label', '清除所有筛选与搜索');
+    clear.setAttribute('data-tip', '清除所有筛选与搜索');
+    clear.onclick = function(){ resetDims(); document.getElementById('tool-dim-' + expandedToolDim).focus(); };
+    document.getElementById('toolsIsland').appendChild(clear);
+  }
 }
 function setDimFilter(key, val) {
-  if (key === 'category') domainFilter = (domainFilter === val ? 'all' : val);
-  else if (key === 'acc') accFilter = (accFilter === val ? 'all' : val);
-  else stateFilter = (stateFilter === val ? 'all' : val);
+  if (key === 'category') domainFilter = val;
+  else if (key === 'acc') accFilter = val;
+  else stateFilter = val;
   buildDimBlocks();
   render();
   syncDimHash();
@@ -1116,6 +1153,8 @@ function buildAppDims() {
     html += '</div></div>';
   });
   el.innerHTML = html;
+  if (window.FilterIsland) window.FilterIsland.mount('page-apps', 'appDimBlocks', resetAppDims,
+    Object.keys(appFilters).some(function(k){ return appFilters[k] !== 'all'; }));
 }
 function setAppDim(key, val) {
   appFilters[key] = val;
@@ -1435,6 +1474,10 @@ function renderPrincDims() {
   });
   html += '</div></div>';
   el.innerHTML = html;
+  if (window.FilterIsland) window.FilterIsland.mount('page-principles', 'princDimBlocks', function(){
+    princF = 'all'; var input = document.getElementById('princSearch'); input.value = '';
+    if (window.ActionIsland) window.ActionIsland.sync(input); renderPrinciples();
+  }, princF !== 'all' || !!document.getElementById('princSearch').value.trim());
 }
 function setPrincF(f) { princF = f; renderPrinciples(); }
 function princCard(x) {
@@ -1806,7 +1849,9 @@ function applyHash() {
   if (!pg) { showPage('tools'); return; }
   applyingHash = true;
   try { if (pg) showPage(page); } finally { applyingHash = false; }
-  if (page !== 'tools' || !seg[1]) return;
+  if (page !== 'tools') return;
+  domainFilter = 'all'; accFilter = 'all'; stateFilter = 'all';
+  if (!seg[1]) { buildDimBlocks(); render(); return; }
   var dimMap = { category: 'domainFilter', acc: 'accFilter', state: 'stateFilter' };
   var touched = false;
   seg[1].split('&').forEach(function(pair) {
@@ -1844,6 +1889,7 @@ function renderAuditDims() {
   var el = document.getElementById('auditDims');
   if (!el) return;
   var defs = [
+    { key: 'all', label: '全部' },
     { key: 'schema', label: 'Manifest 契约' },
     { key: 'brand',  label: '品牌漂移' },
     { key: 'tree',   label: '三树一致性' },
@@ -1856,9 +1902,12 @@ function renderAuditDims() {
   });
   html += '</div></div>';
   el.innerHTML = html;
+  if (window.FilterIsland) window.FilterIsland.mount('page-audit', 'auditDims', function(){
+    auditF = 'all'; auditS = 'all'; renderAuditDims(); renderAudit();
+  }, auditF !== 'all' || auditS !== 'all');
 }
 function setAuditF(f) {
-  auditF = (auditF === f ? 'all' : f);
+  auditF = f;
   renderAuditDims();
   renderAudit();
 }

@@ -31,7 +31,7 @@
 │   │   └── smoke.test.js  冒烟入口
 ├── web/                  Dashboard 前端
 ├── desktop/               已废弃的托盘宿主（只留源码作写法参考，不参与运行）
-│   ├── index.html        7 页（工具架 / 能力地图 / 我的网站 / 经验日志 / 原则库 / 治理审计 / 说明书）
+│   ├── index.html        7 页（工具架 / 技能库 / 我的网站 / 经验日志 / 原则库 / 治理审计 / 说明书）
 │   ├── _tokens.css       品牌 token 唯一银行（换肤改这一个文件）
 │   ├── _style.css        组件 + 页面级样式（引用 _tokens.css 变量）
 │   ├── _script.js        渲染 / 交互
@@ -100,6 +100,7 @@
   web/shared/back-to-top.css
   web/shared/back-to-top.js
   web/shared/ds-icons.js
+  web/shared/filter-island.js
   web/shared/icon-lib.js
   web/shared/logos/capability-map.svg
   web/shared/logos/evolution-cat-editor.svg

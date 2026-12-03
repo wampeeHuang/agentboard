@@ -246,6 +246,14 @@
     var map = { author: authorBlock, domain: domainBlock, type: typeBlock };
     var order = CFG.dimOrder || ['author', 'domain', 'type'];
     wrap.innerHTML = order.map(function (k) { return map[k] ? map[k]() : ''; }).join('');
+    if (CFG.filterIsland && window.FilterIsland) {
+      window.FilterIsland.mount('page-tips', 'tipDimBlocks', function () {
+        state.filter = state.domainFilter = state.authorFilter = 'all'; state.search = '';
+        var input = document.querySelector('[data-tip-search]');
+        if (input) { input.value = ''; if (window.ActionIsland) window.ActionIsland.sync(input); }
+        renderDims(); renderGrid();
+      }, state.filter !== 'all' || state.domainFilter !== 'all' || state.authorFilter !== 'all' || !!state.search);
+    }
   }
   function emptyHtml() {
     return '<div class="empty"><div class="empty-icon"><svg class="geo-empty" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19 L12 6 L20 19 Z"/><path d="M8 13.5 H16"/></svg></div><div class="empty-title">没有匹配的日志</div><div class="empty-desc">换个筛选，或点「+ 新增日志」沉淀一条</div></div>';
@@ -605,6 +613,7 @@
         clearTimeout(timer);
         timer = setTimeout(function () {
           state.search = search.value.trim();
+          if (CFG.filterIsland) renderDims();
           renderGrid();
         }, 250);
       });

@@ -85,10 +85,53 @@ html.sidebar-collapsed .nav-sub{display:none}
 #page-docs{padding-bottom:0}
 
 /* 行1 搜索区：统一「按钮点开式」搜索胶囊（标准化 v2，全站一种形态） */
-.search-bar{padding:32px 0 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.search-bar{padding:16px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 /* 全站唯一工具条：深色工具岛（搜索 + 新增同组）。交互由 shared/action-island.js 驱动 */
-.tools-toolbar{gap:16px;flex-wrap:wrap}
+.tools-toolbar{gap:24px;flex-wrap:wrap}
+.dim-tabs{display:flex;align-items:center;gap:22px;min-width:0;background:transparent;color:var(--on-brand);padding:0 12px}
+#toolsIsland{height:auto;min-height:40px;max-width:100%;flex-shrink:1;flex-wrap:wrap;border:0;padding:4px 8px;gap:4px}
+.dim-tabs .dim-tab{position:relative;height:32px;font-size:14px;justify-content:center;padding:0 0 4px;border-radius:0;background:transparent}
+.dim-tabs .dim-tab:hover{background:transparent;color:var(--yellow)}
+.dim-tabs .dim-tab[aria-pressed="true"]{background:transparent;color:var(--yellow);font-weight:600;box-shadow:none}
+.dim-tabs .dim-tab[aria-pressed="true"]::after{content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:24px;height:3px;border-radius:2px;background:var(--yellow)}
+#toolsIsland .dim-tab:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+#toolsIsland>.island-divider:not(.tools-dimension-divider){display:none}
+#toolsIsland>.tools-dimension-divider{margin:0 7px}
+#toolsIsland>.island-button>span{display:none}
+#toolsClearFilters{padding:0 9px}
+.tool-subfilters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 32px 22px;padding:0;min-height:32px}
+.tool-subfilters[hidden]{display:none}
+.subfilter-option{border:0;background:transparent;color:var(--text-secondary);font:inherit;font-size:14px;padding:7px 15px;border-radius:var(--radius-pill);cursor:pointer}
+.subfilter-option:hover{background:var(--paper-tint);color:var(--deep)}
+.subfilter-option[aria-pressed="true"]{background:var(--green);color:var(--on-brand);font-weight:600}
+.subfilter-option:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@media(max-width:600px){.tools-toolbar{gap:12px}.dim-tabs{gap:16px;padding:0 4px}.dim-tabs .dim-tab{font-size:13px}#toolsIsland{border-radius:20px}#toolsIsland>.tools-dimension-divider{display:none}.subfilter-option{padding:7px 10px}}
 .action-island{position:relative;display:flex;align-items:center;flex:0 0 auto;height:32px;box-sizing:border-box;padding:2px;border:1px solid var(--border);border-radius:var(--radius-pill);background:var(--deep);color:var(--on-brand);box-shadow:var(--shadow-card);z-index:15}
+.action-island.filter-island{height:auto;min-height:40px;max-width:100%;flex-shrink:1;flex-wrap:wrap;border:0;padding:4px 8px;gap:4px}
+.filter-island>.island-divider:not(.filter-divider){display:none}
+.filter-island>.filter-divider{margin:0 7px}
+.filter-island>.island-button>span{display:none}
+.filter-island .dim-tab:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.page .filter-options{display:block;overflow:visible;padding:0;margin-bottom:22px}
+.page .filter-options .filter-group{background:transparent;border:0;box-shadow:none;border-radius:0;padding:0;min-height:32px;width:auto;cursor:default}
+.page .filter-options .filter-group[hidden]{display:none}
+.page .filter-options .dim-block-title{display:none}
+.page .filter-options .dim-block-opts{display:flex;flex-wrap:wrap;gap:6px}
+.page .filter-options .dim-opt{border:0;display:inline-flex;align-items:center;gap:6px;padding:7px 15px;border-radius:var(--radius-pill);background:transparent;color:var(--text-secondary);font:inherit;font-size:14px;opacity:1;cursor:pointer}
+.page .filter-options .dim-opt:hover{background:var(--paper-tint);color:var(--deep)}
+.page .filter-options .dim-opt.active{background:var(--green);color:var(--on-brand);font-weight:600}
+.page .filter-options .dim-opt .d-n{color:inherit;opacity:.65}
+.page .filter-options .dim-opt:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+:is(#page-apps,#page-principles) .filter-options .filter-group{background:transparent;border:0;box-shadow:none}
+:is(#page-apps,#page-principles) .filter-options .filter-group .dim-opt{color:var(--text-secondary);background:transparent;font-weight:400;opacity:1}
+:is(#page-apps,#page-principles) .filter-options .filter-group .dim-opt.active{background:var(--green);color:var(--on-brand);font-weight:600}
+#page-tips .filter-options{display:block}
+#page-tips .filter-options .filter-group{background:transparent;border:0;box-shadow:none;flex:none;width:auto;min-height:32px;padding:0}
+#page-tips:not([data-view="list"]) #tipGrid{grid-template-columns:repeat(auto-fill,minmax(0,min(var(--card-w),100%)))}
+#page-tips .filter-options .filter-group .dim-block-opts{gap:6px}
+#page-tips .filter-options .filter-group .dim-opt{color:var(--text-secondary);background:transparent;font-weight:400;opacity:1}
+#page-tips .filter-options .filter-group .dim-opt.active{background:var(--green);color:var(--on-brand);font-weight:600}
+@media(max-width:600px){.action-island.filter-island{border-radius:20px}.filter-island>.filter-divider{display:none}}
 .island-button{position:relative;display:flex;align-items:center;gap:7px;height:26px;padding:0 11px;border:0;border-radius:var(--radius-pill);background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
 .island-button:hover,.island-button[aria-expanded="true"]{background:var(--green)}
 .island-button svg{width:16px;height:16px;fill:currentColor}
@@ -246,7 +289,7 @@ a.dim-opt{text-decoration:none;display:inline-flex;align-items:center;gap:5px}
 .audit-item.ok .dot{background:var(--green)}
 
 /* 我的网站 / 经验日志 页顶栏 */
-.apps-bar{padding:32px 0 16px;display:flex;align-items:center;gap:16px}
+.apps-bar{padding:16px 0;display:flex;align-items:center;gap:16px}
 .tip-dims{grid-template-columns:var(--card-w)}
 .tip-dims .dim-block{background:var(--paper);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 
@@ -509,6 +552,9 @@ a.dim-opt{text-decoration:none;display:inline-flex;align-items:center;gap:5px}
 /* ── 说明书 ── */
 .docs-shell{width:100%}
 .docs-shell iframe.doc-frame{width:100%;height:calc(100vh - 64px);min-height:520px;border:none;display:block;background:var(--paper)}
+/* 技能库自带标题；外层不预留标题或页脚，滚动由 iframe 负责。 */
+#page-capabilities{padding-bottom:0}
+#page-capabilities .doc-frame{height:100vh;height:100dvh;min-height:0}
 
 /* ── toast ── */
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--green-deep);color:var(--on-brand);padding:12px 16px;border-radius:var(--radius-md);font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99;box-shadow:0 4px 16px rgba(0,0,0,.25)}
@@ -727,3 +773,6 @@ html.sidebar-collapsed .storage-pop{left:calc(var(--sidebar-w-collapsed) + 10px)
 #createSkillModal .modal input[type=text],#createSkillModal .modal select{padding:8px 16px;border-radius:8px}
 .sf-hint{font-size:11px;color:var(--text-muted);line-height:1.5;margin-top:16px;padding:8px 16px;background:var(--paper-tint);border-radius:8px}
 .line-count{font-family:var(--font-code);font-size:12px;color:var(--text-muted);margin:8px 0 4px}
+
+/* Host-only spacing; shared tips panel keeps its own host defaults. */
+#page-tips .search-bar{padding-top:16px}

@@ -1,6 +1,7 @@
 // External link draft state. 工具条（搜索/新增）的展开收起已交给 shared/action-island.js，
 // 这里只保留「输入即筛」这一件事。
 function updateToolSearch() {
+  buildDimBlocks();
   render();
 }
 

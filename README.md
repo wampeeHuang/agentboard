@@ -258,7 +258,7 @@ Both planes share one truth source: `tools/{id}/manifest.json`. All registry wri
 │   │   ├── fixtures.js     测试夹具
 │   │   └── smoke.test.js   冒烟入口
 ├── web/                   Dashboard 前端
-│   ├── index.html         7 页（工具架 / 能力地图 / 我的网站 / 经验日志 / 原则库 / 治理审计 / 说明书）
+│   ├── index.html         7 页（工具架 / 技能库 / 我的网站 / 经验日志 / 原则库 / 治理审计 / 说明书）
 │   ├── _tokens.css        品牌 token 唯一银行（换肤改这一个文件）
 │   ├── _style.css         组件 + 页面级样式（引用 _tokens.css 变量）
 │   ├── _script.js         渲染 / 交互
