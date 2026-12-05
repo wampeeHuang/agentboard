@@ -657,7 +657,7 @@ function classifyState(t) {
   return t.state || (t.running ? 'running' : 'stopped');
 }
 
-var TOOL_LOGO = { 'evolution-cat-editor': '/shared/logos/evolution-cat-editor.svg', 'capability-map': '/shared/logos/capability-map.svg', 'inspiration-wall': '/shared/logos/inspiration-wall.svg' };
+var TOOL_LOGO = {"dashboard": "/shared/logos/dashboard.svg", "inspiration-wall": "/shared/logos/inspiration-wall.svg", "evolution-cat-editor": "/shared/logos/evolution-cat-editor.svg", "script-editor": "/shared/logos/script-editor.svg", "drama-workbench": "/shared/logos/drama-workbench.svg", "font-shoppe": "/shared/logos/font-shoppe.svg", "vivi-design-system": "/shared/logos/vivi-design-system.svg", "capability-map": "/shared/logos/capability-map.svg"};
 
 function renderCard(t) {
   var state = classifyState(t);
