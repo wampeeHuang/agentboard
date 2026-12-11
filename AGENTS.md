@@ -21,7 +21,7 @@
 │   ├── tool-registry.js  核心逻辑：scanTools 三段验证 / 启停 / 端口查重 / ${AGENTBOARD_DATA} 解析
 │   ├── manifest-schema.js Manifest 契约唯一真相源（字段 / 分类 / 校验）
 │   ├── mcp-http.js       MCP Streamable HTTP（POST /mcp，JSON-RPC 2.0）
-│   ├── mcp-handlers.js   10 个 agentboard_* MCP 工具（只读/控制/直写）
+│   ├── mcp-handlers.js   11 个 agentboard_* MCP 工具（只读/控制/直写）
 │   ├── registry-writes.js ★ 唯一写入层：校验→构造→原子落盘（REST/MCP 共用）
 │   ├── runtime-config.js 端口/来源/主机唯一真相源
 │   ├── static.js / api-page.js / self-check.js / ops-log.js / crash-guard.js / tip-schema.js / apps-schema.js / principle-schema.js / brand-drift.js / card-drift.js / tree-drift.js / docs-fresh.js / schema-loader.js
@@ -141,7 +141,7 @@
 **唯一写入层**：所有注册表写入只能经 `lib/registry-writes.js`（校验 → 构造 → 原子落盘）。REST 与 MCP 共用它，禁止在路由或 MCP handler 里再写一份校验。
 **端口真相源**：`lib/runtime-config.js`（`PORT` 环境变量 > `agentboard.config.json:port` > 3099），门禁来源与 MCP Host 白名单都由它派生，禁止再写死端口。
 
-MCP 工具（10 个）：读 `agentboard_list_tools` / `get_tool`；控制 `start_tool` / `stop_tool`；直写 `create_tool` / `update_tool` / `create_app` / `create_tip` / `create_principle` / `manage_link`。写入统一过 `registry-writes.apply()`，失败即报错、不落盘。注册在 `~/.claude/settings.json` → `mcpServers.agentboard`。
+MCP 工具（11 个）：读 `agentboard_list_tools` / `get_tool` / `find_skills`；控制 `start_tool` / `stop_tool`；直写 `create_tool` / `update_tool` / `create_app` / `create_tip` / `create_principle` / `manage_link`。写入统一过 `registry-writes.apply()`，失败即报错、不落盘。注册在 `~/.claude/settings.json` → `mcpServers.agentboard`。
 
 工具卡片来源：
 - **manifest.json** — `~/.agentboard/data/tools/*/manifest.json`，一个目录一个工具
@@ -294,3 +294,7 @@ agentboard 是骨件，不是全部。兄弟骨件各管一段，本骨件只代
 ## 巡检
 
 巡检标准: `~/.inspector/projects-registry.json` — 本项目受 Inspector 巡检，检查项定义在 `inspection.json`
+
+### 技能分类路由
+
+`agentboard_find_skills` 按 capability-map 工具登记端口读取 `/api/skill-routing`；分类目录由技能模块 `state/skill-categories.json` 唯一维护。MCP 不复制分类枚举，不写宿主技能指令。返回稳定分类 ID、当前名称、目录 revision 和技能源路径，调用前读取原文件。飞书为目录的异步镜像，迁移、失败状态和验收标准见 `D:/workspace/capability-map/docs/category-single-source-spec.md`。
