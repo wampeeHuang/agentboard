@@ -251,7 +251,7 @@ Both planes share one truth source: `tools/{id}/manifest.json`. All registry wri
 │   ├── tool-registry.js   核心逻辑：scanTools 三段验证 / 启停 / 端口查重
 │   ├── manifest-schema.js Manifest 契约唯一真相源（字段 / 分类 / 校验）
 │   ├── mcp-http.js        MCP Streamable HTTP（POST /mcp，JSON-RPC 2.0）
-│   ├── mcp-handlers.js    10 个 agentboard_* MCP 工具（只读/控制/直写）
+│   ├── mcp-handlers.js    11 个 agentboard_* MCP 工具（只读/控制/直写）
 │   ├── static.js / api-page.js / self-check.js / ops-log.js / crash-guard.js / tip-schema.js / apps-schema.js / principle-schema.js / brand-drift.js / card-drift.js / tree-drift.js / docs-fresh.js / schema-loader.js
 │   ├── __tests__/         冒烟测试（node:test）
 │   │   ├── helpers.js      测试工具
@@ -397,6 +397,7 @@ Restart your editor after adding the config. The agent gains 6 tools:
 
 | MCP Tool | What it does |
 |----------|-------------|
+| `agentboard_find_skills` | Search skills using the current category catalog from capability-map |
 | `agentboard_list_tools` | List all tools with running status, ports, conflicts |
 | `agentboard_get_tool` | Get one tool's full details (conflicts, agent_notes) |
 | `agentboard_start_tool` | Start a tool (checks port conflicts first) |

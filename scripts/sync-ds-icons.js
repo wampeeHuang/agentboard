@@ -19,7 +19,7 @@ const crypto = require('crypto');
 const WANTED = [
   'search', 'add', 'view-list', 'view-grid',
   'start-task', 'menu', 'more', 'drag',
-  'open', 'external', 'edit', 'delete', 'back', 'refresh',
+  'open', 'external', 'edit', 'delete', 'back', 'undo', 'refresh',
   'sort', 'confirm'
 ];
 const SIZE = '20'; // 常规尺寸资产；展示尺寸交给 CSS
