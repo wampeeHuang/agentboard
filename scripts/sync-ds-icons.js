@@ -20,7 +20,7 @@ const WANTED = [
   'search', 'add', 'view-list', 'view-grid',
   'start-task', 'menu', 'more', 'drag',
   'open', 'external', 'edit', 'delete', 'back', 'undo', 'refresh',
-  'sort', 'confirm', 'close', 'link'
+  'sort', 'confirm', 'close', 'link', 'copy'
 ];
 const SIZE = '20'; // 常规尺寸资产；展示尺寸交给 CSS
 
