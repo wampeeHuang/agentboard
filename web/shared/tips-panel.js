@@ -25,9 +25,8 @@
   var normBody = CFG.normBody || function (d) { return typeof d === 'string' ? d : (d && d.content) || ''; };
 
   /* ── 类型元数据 ── */
-  var TIP_DEFS = [['all', '全部'], ['diagnosis', '诊断'], ['method', '方法'], ['fact', '事实'], ['capability', '能力'], ['feedback', '反馈']];
-  var TIP_CHAR = { diagnosis: '诊', method: '方', fact: '事', capability: '能', feedback: '反' };
-  var TIP_LABEL = { diagnosis: '诊断', method: '方法', fact: '事实', capability: '能力', feedback: '反馈' };
+  var TIP_DEFS=[], TIP_CHAR={}, TIP_LABEL={}, templates={}, authorLabels={};
+  function templateFor(type){return templates[type] || type;}
   var TIP_GEO = {
     diagnosis: '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
     method: '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.6" y="1.6" width="8.8" height="8.8" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
@@ -37,12 +36,11 @@
   };
 
   /* ── 领域元数据（独立口：general 通用 + 各机制生态子目录，标签页按此渲染）── */
-  var DOMAIN_DEFS = [['all', '全部'], ['general', '通用'], ['dsh', 'DSH'], ['cron', 'Cron']];
-  var DOMAIN_LABEL = { general: '通用', dsh: 'DSH', cron: 'Cron' };
+  var DOMAIN_DEFS = [['all', '全部']];
+  var DOMAIN_LABEL = {};
 
   /* ── 作者元数据（来源：谁写的，枚举 + 其他兜底）── */
-  var AUTHOR_DEFS = [['all', '全部'], ['人工', '人工'], ['dsh-agent', 'dsh-agent'], ['claude', 'claude'], ['codex', 'codex'], ['cron', 'cron'], ['workbuddy', 'workbuddy'], ['deepseek', 'deepseek'], ['其他', '其他']];
-
+  var AUTHOR_DEFS=[];
   /* ── 筛选分类悬停气泡文案（作者/领域/类型）── */
   var DIM_DESC = {
     author: { all: '所有来源', '人工': '你手动写的', 'dsh-agent': 'DeepSeek Harness agent 沉淀', claude: 'Claude 沉淀', codex: 'Codex 沉淀', cron: '定时任务沉淀', workbuddy: 'WorkBuddy 沉淀', deepseek: 'DeepSeek 直连会话沉淀', '其他': '未知来源' },
@@ -233,7 +231,7 @@
       var html = '<div class="dim-block ' + cls + '"><div class="dim-block-title">' + title + arrow + '</div><div class="dim-block-opts">';
       defs.forEach(function (d) {
         var n = d[0] === 'all' ? state.data.length : (counts[d[0]] || 0);
-        html += '<span class="dim-opt' + (active === d[0] ? ' active' : '') + '" ' + attr + '="' + d[0] + '" data-desc="' + escAttr(DIM_DESC[descKey][d[0]] || '') + '">' + d[1] + '<span class="d-n">' + n + '</span></span>';
+        html += '<span class="dim-opt' + (active === d[0] ? ' active' : '') + '" ' + attr + '="' + d[0] + '" data-desc="' + escAttr(DIM_DESC[descKey][d[0]] || '') + '">' + esc(d[1]) + '<span class="d-n">' + n + '</span></span>';
       });
       return html + '</div></div>';
     }
@@ -256,11 +254,12 @@
     }
   }
   function emptyHtml() {
+    if (window.collectionEmpty) return collectionEmpty(state.data.length ? '没有匹配的日志' : '还没有日志', '添加日志', "document.querySelector('[data-tip-open]').click()");
     return '<div class="empty"><div class="empty-icon"><svg class="geo-empty" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19 L12 6 L20 19 Z"/><path d="M8 13.5 H16"/></svg></div><div class="empty-title">没有匹配的日志</div><div class="empty-desc">换个筛选，或点「+ 新增日志」沉淀一条</div></div>';
   }
   function card(x) {
     var type = x.type || 'diagnosis';
-    var geo = TIP_GEO[type] || TIP_GEO.diagnosis;
+    var geo = TIP_GEO[templateFor(type)] || TIP_GEO.diagnosis;
     var label = TIP_LABEL[type] || type;
     var desc = (x.desc || '').slice(0, 200);
     var dom = tipDomain(x);
@@ -268,7 +267,7 @@
     return '<div class="tool-card">'
       + '<div class="card-top"><span class="card-ico">' + esc(TIP_CHAR[type] || '记') + '</span><span class="card-name">' + esc(x.title || x.file) + '</span></div>'
       + '<div class="card-meta-row">'
-      + '<div class="cf"><div class="cf-l">作者</div><div class="tip-meta-val">' + esc(x.author || '其他') + '</div></div>'
+      + '<div class="cf"><div class="cf-l">作者</div><div class="tip-meta-val">' + esc(authorLabels[x.author] || x.author || '其他') + '</div></div>'
       + '<div class="cf"><div class="cf-l">领域</div><div class="tip-domain" data-domain="' + escAttr(dom) + '">' + esc(domLabel) + '</div></div>'
       + '<div class="cf"><div class="cf-l">类型</div><div class="tip-type" data-type="' + escAttr(type) + '">' + geo + '<span>' + esc(label) + '</span></div></div>'
       + '<div class="cf"><div class="cf-l">来源</div><div class="tip-meta-val">' + esc(x.source || '') + '</div></div>'
@@ -286,7 +285,7 @@
   }
   function row(x) {
     var type = x.type || 'diagnosis';
-    var geo = TIP_GEO[type] || TIP_GEO.diagnosis;
+    var geo = TIP_GEO[templateFor(type)] || TIP_GEO.diagnosis;
     var label = TIP_LABEL[type] || type;
     var dom = tipDomain(x);
     var domLabel = DOMAIN_LABEL[dom] || dom;
@@ -295,7 +294,7 @@
       + '<span class="asset-id">' + esc(x.file) + '</span></span></td>'
       + '<td><span class="tip-type" data-type="' + escAttr(type) + '">' + geo + '<span>' + esc(label) + '</span></span></td>'
       + '<td><span class="tip-domain" data-domain="' + escAttr(dom) + '">' + esc(domLabel) + '</span></td>'
-      + '<td><span class="tip-meta-val">' + esc(x.author || '其他') + '</span></td>'
+      + '<td><span class="tip-meta-val">' + esc(authorLabels[x.author] || x.author || '其他') + '</span></td>'
       + '<td><span class="asset-desc" data-tip="' + escAttr(x.source || '') + '">' + esc(x.source || '—') + '</span></td>'
       + '<td class="at-actions"><div class="asset-actions">'
       + '<button class="btn" data-act="edit" data-file="' + escAttr(x.file) + '">编辑</button>'
@@ -339,9 +338,9 @@
   function closeStd() { var ov = $('tips-std-overlay'); if (ov) ov.classList.remove('show'); }
 
   /* ── 表单（承接宪法分区字段） ── */
-  function schemaFor(type) { return SCHEMA[type] || SCHEMA.diagnosis; }
+  function schemaFor(type) { return SCHEMA[templateFor(type)] || SCHEMA.diagnosis; }
   function placeholderFor(slot, type) {
-    if (slot === 'cause') return type === 'diagnosis' ? PH_CAUSE_DIAG : PH_CAUSE_OTHER;
+    if (slot === 'cause') return templateFor(type) === 'diagnosis' ? PH_CAUSE_DIAG : PH_CAUSE_OTHER;
     return SEC_PLACEHOLDER[slot] || '';
   }
   function buildSectionFields() {
@@ -358,12 +357,18 @@
     });
     box.innerHTML = html;
   }
-  function formTypeChange() {
+  function formTypeChange(event) {
+    const next=$('tips-tp-type').value;
+    if(event && templateFor(next)===templateFor(state.formType)){state.formType=next;return;}
+    if(event && [...document.querySelectorAll('#tips-form-overlay textarea,#tips-cap-fields input')].some(el=>el.value.trim())
+        && !confirm('切换填写模板将清空当前分区内容，继续吗？')){
+      $('tips-tp-type').value=state.formType;return;
+    }
     state.formType = $('tips-tp-type').value;
     var cap = $('tips-cap-fields');
-    if (cap) cap.hidden = state.formType !== 'capability';
+    if (cap) cap.hidden = templateFor(state.formType) !== 'capability';
     // 切出 capability 时清空 tool/scenario，防残留旧值写入 frontmatter
-    if (state.formType !== 'capability') {
+    if (templateFor(state.formType) !== 'capability') {
       var tool = $('tips-tp-tool'), scen = $('tips-tp-scenario');
       if (tool) tool.value = '';
       if (scen) scen.value = '';
@@ -374,11 +379,14 @@
     });
     buildSectionFields();
   }
+  let readVersion=0;
   function openForm() {
+    readVersion++;
+    $('tips-save-btn').disabled=false;
     state.editFile = null;
     $('tips-form-title').textContent = '新增日志';
     $('tips-tp-type').value = 'diagnosis';
-    $('tips-tp-domain').value = 'general';
+    $('tips-tp-domain').value = $('tips-tp-domain').dataset.defaultValue || 'general';
     $('tips-tp-author').value = '人工';
     $('tips-tp-title').value = '';
     $('tips-tp-source').value = '';
@@ -395,7 +403,9 @@
     setTimeout(function () { $('tips-tp-title').focus(); }, 60);
   }
   function openEdit(file) {
+    const version=++readVersion;
     state.editFile = file;
+    $('tips-save-btn').disabled=true;
     $('tips-form-title').textContent = '编辑日志';
     // 文件名是条目的身份：编辑只改内容，改名走文件系统（PUT /api/tips/{file} 按名定位）
     var editFileEl = $('tips-tp-file');
@@ -404,11 +414,12 @@
     fetch(fileUrl + encodeURIComponent(file))
       .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, text: t }; }); })
       .then(function (res) {
+        if(version!==readVersion)return;
         if (!res.ok) { toast('读取失败', 'error'); return; }
         var d;
         try { d = JSON.parse(res.text); } catch (e) { d = res.text; }
         var md = normBody(d).replace(/\r\n/g, '\n');
-        var type = 'diagnosis', source = '', tool = '', scenario = '', domain = 'general', author = '人工', rest = md, title = '';
+        var type = 'diagnosis', source = '', tool = '', scenario = '', domain = 'general', author = '其他', rest = md, title = '';
         var fm = md.match(/^---\n([\s\S]*?)\n---\n?/);
         if (fm) {
           var f = fm[1];
@@ -436,12 +447,14 @@
           if (curSlot) curBuf.push(line);
         });
         if (curSlot && curBuf.join('').trim()) slots[curSlot] = curBuf.join('\n').trim();
-        var typeVal = TIP_LABEL[type] ? type : 'diagnosis';
+        type=state.data.find(x=>x.file===file)?.type || type;
+        if(!TIP_LABEL[type]){closeForm();return toast('请先核对历史日志类型：'+type,'error');}
+        var typeVal = type;
         $('tips-tp-type').value = typeVal;
         $('tips-tp-title').value = title;
         $('tips-tp-source').value = source;
-        var domEl = $('tips-tp-domain'); if (domEl) domEl.value = domain === 'general' || domain === 'dsh' || domain === 'cron' ? domain : 'general';
-        var authEl = $('tips-tp-author'); if (authEl) authEl.value = author || '人工';
+        var domEl = $('tips-tp-domain'); if (domEl) domEl.value = state.data.find(x=>x.file===file)?.domain || domain;
+        var authEl = $('tips-tp-author'); if (authEl) authEl.value = state.data.find(x=>x.file===file)?.author || author || '其他';
         state.formType = typeVal;
         formTypeChange(); // 先重建骨架，再回填分区（formTypeChange 会重置 state.sections）
         state.sections = schemaFor(typeVal).map(function (pair) {
@@ -451,10 +464,18 @@
         if (toolEl) toolEl.value = tool;
         if (scenEl) scenEl.value = scenario;
         buildSectionFields();
+        // Keep free-form Markdown, unknown headings and repeated sections editable intact.
+        if(buildDesc()!==rest.trim()){
+          const field=document.createElement('label'), raw=document.createElement('textarea');
+          field.className='tips-field';field.append('正文（Markdown）');
+          raw.id='tips-raw-body';raw.rows=10;raw.value=rest.trimEnd();
+          field.append(raw);$('tips-sec-fields').replaceChildren(field);
+        }
+        $('tips-save-btn').disabled=false;
       })
       .catch(function () { toast('加载日志失败', 'error'); });
   }
-  function closeForm() { var ov = $('tips-form-overlay'); if (ov) ov.classList.remove('show'); }
+  function closeForm() { readVersion++;var ov = $('tips-form-overlay'); if (ov) ov.classList.remove('show'); }
   function buildDesc() {
     var parts = [];
     state.sections.forEach(function (s) {
@@ -490,7 +511,7 @@
       author: author,
       tool: toolEl ? toolEl.value.trim() : '',
       scenario: scenEl ? scenEl.value.trim() : '',
-      desc: buildDesc()
+      desc: $('tips-raw-body')?.value ?? buildDesc()
     };
     // 仅新建时传 file：编辑按名定位，PUT 不接受改名
     if (!state.editFile) body.file = fileName;
@@ -530,13 +551,11 @@
     + '<div class="tips-form-head"><span class="tips-form-title" id="tips-form-title">新增日志</span><button class="tips-form-close" data-tips-close>x</button></div>'
     + '<div class="tips-form-body">'
     + '<div class="tips-field"><label>作者</label><select id="tips-tp-author">'
-    + '<option value="人工">人工</option><option value="dsh-agent">dsh-agent</option><option value="claude">claude</option><option value="codex">codex</option><option value="cron">cron</option><option value="workbuddy">workbuddy</option><option value="deepseek">deepseek</option><option value="其他">其他</option>'
     + '</select></div>'
     + '<div class="tips-field"><label>领域</label><select id="tips-tp-domain">'
-    + '<option value="general">通用</option><option value="dsh">DSH</option><option value="cron">Cron</option>'
+
     + '</select></div>'
     + '<div class="tips-field"><label>类型</label><select id="tips-tp-type">'
-    + '<option value="diagnosis">诊断</option><option value="method">方法</option><option value="fact">事实</option><option value="capability">能力</option><option value="feedback">反馈</option>'
     + '</select></div>'
     + '<div class="tips-field"><label>标题 <span class="tips-req">*</span></label><input id="tips-tp-title" placeholder="一句话洞察标题"></div>'
     + '<div class="tips-field"><label>文件名 <span class="tips-req">*</span></label><input id="tips-tp-file" placeholder="kebab-case 英文，例：docker-restore-keep-volume-before-recreate.md" title="宪法 §三 要求文件名 kebab-case 语义化。小写英文/数字/连字符 + .md"></div>'
@@ -655,9 +674,40 @@
   }
 
   function load() {
-    fetch(api)
+    return fetch(api)
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        // Standalone scheduler hosts still supply the legacy response without domains.
+        if(!d.domains && !window.mountCategories){
+          d.domains=Object.entries({general:'通用',dsh:'DSH',cron:'Cron'}).map(([value,name])=>({value,name}));
+        }
+        if(!d.types && !window.mountCategories){
+          d.types=Object.keys(SCHEMA).map((value,i)=>({value,name:({diagnosis:'诊断',method:'方法',fact:'事实',capability:'能力',feedback:'反馈'})[value]}));
+          d.authors=Object.keys(DIM_DESC.author).filter(v=>v!=='all').map(value=>({value,name:value}));
+        }
+        if(!d.types||!d.authors||!d.domains)throw Error('分类目录不可用');
+        const options=items=>[['all','全部'],...items.map(c=>[c.value,c.name])];
+        TIP_DEFS=options(d.types);TIP_LABEL=Object.fromEntries(TIP_DEFS);
+        TIP_CHAR=Object.fromEntries(d.types.map(c=>[c.value,Array.from(c.name)[0]]));
+        templates=Object.fromEntries(d.types.map(c=>[c.value,c.template]));
+        AUTHOR_DEFS=options(d.authors);authorLabels=Object.fromEntries(AUTHOR_DEFS);
+        for(const [items,key,filter] of [[d.types,'type','filter'],[d.authors,'author','authorFilter']]){
+          const el=$('tips-tp-'+key), old=el.value;
+          const resolve=v=>items.find(c=>c.value===v || c.aliases?.includes(v))?.value;
+          el.replaceChildren(...items.map(c=>new Option(c.name,c.value)));
+          el.value=resolve(old) || (key==='type'?'diagnosis':'人工');
+          state[filter]=resolve(state[filter])||'all';
+          for(const c of items) DIM_DESC[key][c.value]=c.desc || DIM_DESC[key][c.value] || c.name;
+        }
+        if(d.domains){
+          DOMAIN_DEFS=[['all','全部'],...d.domains.map(c=>[c.value,c.name])];
+          DOMAIN_LABEL=Object.fromEntries(DOMAIN_DEFS);
+          if(!DOMAIN_LABEL[state.domainFilter]) state.domainFilter='all';
+          const select=$('tips-tp-domain'),old=select.value;
+          select.replaceChildren(...d.domains.map(c=>new Option(c.name,c.value)));
+          select.dataset.defaultValue=d.defaultDomain || 'general';
+          select.value=d.domains.find(c=>c.value===old || c.aliases?.includes(old))?.value || select.dataset.defaultValue;
+        }
         state.data = normList(d);
         var nav = document.getElementById('navTipsCnt');
         if (nav) nav.textContent = state.data.length;

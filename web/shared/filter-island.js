@@ -57,6 +57,19 @@
         });
       });
       select(index);
+      const section=pageId.replace('page-','');
+      window.mountCategories?.(section);
+      groups.forEach((group,i)=>{
+        const label=tabs.children[i].textContent.trim();
+        const key=window.categoryKeyForTab?.(section,label);
+        if(!key)return;
+        group.querySelectorAll('.dim-opt').forEach((b,n)=>{
+          const name=b.firstChild?.textContent.trim();
+          if(!n||name==='其他'||name==='未填写')return;
+          b.draggable=true;b.dataset.categoryKey=key;
+          b.dataset.categoryValue=b.dataset.tipd||b.dataset.tipa||b.dataset.tipf||b.dataset.principle||name;
+        });
+      });
       var reset = island.querySelector('.filter-reset'); if (reset) reset.remove();
       if (active && clear) {
         reset = document.createElement('button'); reset.type = 'button'; reset.className = 'island-button filter-reset';

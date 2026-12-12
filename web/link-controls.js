@@ -1,4 +1,4 @@
-// External link draft state. 工具条（搜索/新增）的展开收起已交给 shared/action-island.js，
+// External link draft state. 工具条搜索面板的展开收起已交给 shared/action-island.js，
 // 这里只保留「输入即筛」这一件事。
 function updateToolSearch() {
   buildDimBlocks();
@@ -12,6 +12,7 @@ function resetLinkDraft() {
   linkResolveVersion++;
   clearTimeout(linkResolveTimer);
   if (linkResolveController) linkResolveController.abort();
+  document.getElementById('linkUrl').placeholder='粘贴 https://… 链接，自动识别图标';
   linkNameEdited = false; linkIconEdited = false;
   document.getElementById('linkId').value = '';
   document.getElementById('saveLinkButton').textContent = '添加';
@@ -36,7 +37,7 @@ function renderLinkIconPicker() {
   var chosen = document.getElementById('linkIcon').value;
   document.getElementById('linkIconPicker').innerHTML = linkPresets.map(function(p, i) {
     return '<button type="button" class="link-icon-option" aria-pressed="' + (chosen === p.icon) + '" onclick="chooseLinkIcon(' + i + ')">' + linkIconMarkup(p.icon) + '<span>' + escHtml(p.label) + '</span></button>';
-  }).join('') + '<button type="button" class="link-icon-option" onclick="linkIconEdited=false;closeLinkIconPicker();queueLinkResolve()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M16 8a6 6 0 1 0 0 5M16 3v5h-5"/></svg><span>重新自动识别</span></button>';
+  }).join('') + '<button type="button" class="link-icon-option" onclick="linkIconEdited=false;closeLinkIconPicker();queueLinkResolve()">'+vviIcon('refresh')+'<span>重新自动识别</span></button>';
   positionLinkIconPicker();
 }
 function positionLinkIconPicker() {
@@ -47,7 +48,7 @@ function positionLinkIconPicker() {
   picker.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - picker.offsetWidth - 8)) + 'px';
   picker.style.top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - height - 8)) + 'px';
 }
-window.addEventListener('resize', function() { closeLinkIconPicker(); renderLinksModal(currentExternalLinks); });
+window.addEventListener('resize', function() { closeLinkIconPicker(); if(document.getElementById('linksModal').style.display==='flex')renderLinksModal(currentExternalLinks); });
 function chooseLinkIcon(index) {
   linkIconEdited = true;
   document.getElementById('linkIcon').value = linkPresets[index].icon;
@@ -77,7 +78,8 @@ function editExternalLink(id) {
   if (!link) return;
   resetLinkDraft(); linkNameEdited = true; linkIconEdited = true;
   document.getElementById('linkId').value = link.id;
-  document.getElementById('linkUrl').value = link.url;
+  const address=document.getElementById('linkUrl');
+  address.value=link.url;
   document.getElementById('linkLabel').value = link.label;
   document.getElementById('linkIcon').value = link.icon;
   document.getElementById('saveLinkButton').textContent = '保存';

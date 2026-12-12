@@ -1,0 +1,27 @@
+.modal > .modal-head, .modal > .modal-header, .tips-form-head, .tips-std-head,
+.category-dialog > .cd-head, dialog > h2:first-child {
+  cursor: grab; user-select: none; touch-action: none;
+}
+:is(.modal-head,.modal-header,.tips-form-head,.tips-std-head,.cd-head):active { cursor: grabbing; }
+
+/* Content changes never recompute the header's vertical origin. Only the
+   body scrolls once the available space below that origin is exhausted. */
+:is(.modal-mask,.modal-overlay) > .modal,
+.tips-overlay > :is(.tips-form,.tips-std),
+dialog:is(.category-dialog,:has(> h2:first-child)) {
+  --panel-start: min(8dvh, 96px);
+  --panel-top: calc(var(--panel-start) + var(--drag-y, 0px));
+  position: fixed;
+  inset: var(--panel-top) calc(0px - var(--drag-x, 0px)) auto var(--drag-x, 0px);
+  margin: 0 auto;
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--panel-top) - 12px);
+}
+#linksModal > .modal, #editModal > .modal {
+  max-height: calc(100dvh - var(--panel-top) - 12px);
+}
+#editModal > .modal, .modal-overlay > .modal,
+.tips-overlay > :is(.tips-form,.tips-std) { --panel-start: min(4dvh, 40px); }
+.tips-overlay > :is(.tips-form,.tips-std) { max-width:calc(100vw - 24px); }
+.modal > .modal-body,.tips-form-body,.tips-std-body { min-height:0; overscroll-behavior:contain; }
+.modal > .modal-header { flex-shrink:0; }

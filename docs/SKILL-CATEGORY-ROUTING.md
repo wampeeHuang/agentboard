@@ -1,6 +1,10 @@
 # 技能分类与 AI 路由交付记录
 
-日期：2026-12-11。
+## 2026-12-12 生效的行为
+
+本地分类、技能表单和 agentboard_find_skills 共用 capability-map 的实时目录。执行检索默认最多 5 条，按来源 id 复核并读原文件。intent=inventory 分页盘点，按 nextOffset 继续，显式 includePlugins 才含插件缓存。未核验、停用、隐藏或异常项不能通过盘点授权执行。快捷入口为普通书签。历史飞书自动分类镜像已退出标准服务，个人盘点按需进行。见[生命周期验收](SKILL-LIFECYCLE-ACCEPTANCE.md)。
+
+## 2026-12-11 历史版本（旧同步行为已停用）
 
 分类由 capability-map 的 category-store 统一解析；用户目录位于其 state/skill-categories.json，尚未建立时仅使用初始化种子。界面、登记校验、AI 和飞书均经此目录，禁止增加另一份固定分类映射。
 

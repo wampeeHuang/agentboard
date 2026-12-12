@@ -20,11 +20,26 @@
     var s = openState;
     if (!s) return;
     openState = null;
+    if(s.panel?.hasAttribute('popover')){
+      if(s.panel.matches(':popover-open'))s.panel.hidePopover();
+      s.panel.removeAttribute('popover');
+      s.panel.style.removeProperty('--island-x');
+      s.panel.style.removeProperty('--island-y');
+    }
     if (s.panel) s.panel.hidden = true;
     s.btn.setAttribute('aria-expanded', 'false');
     if (s.island) s.island.removeAttribute('data-open');
     if (restoreFocus) s.btn.focus();
   }
+
+  function positionPanel(){
+    if(!openState?.panel.hasAttribute('popover'))return;
+    const {island,panel}=openState, r=island.getBoundingClientRect();
+    panel.style.setProperty('--island-x',Math.max(8,Math.min(r.left,innerWidth-panel.offsetWidth-8))+'px');
+    panel.style.setProperty('--island-y',Math.max(8,Math.min(r.bottom+8,innerHeight-panel.offsetHeight-8))+'px');
+  }
+  global.addEventListener('resize',positionPanel);
+  global.addEventListener('scroll',positionPanel,true);
 
   function open(btn) {
     var panel = panelOf(btn);
@@ -36,6 +51,11 @@
     btn.setAttribute('aria-expanded', 'true');
     if (island) island.setAttribute('data-open', btn.getAttribute('data-island-toggle') || 'true');
     openState = { island: island, btn: btn, panel: panel };
+    if(island && panel.showPopover && getComputedStyle(island).overflowX!=='visible'){
+      panel.setAttribute('popover','manual');
+      panel.showPopover();
+      positionPanel();
+    }
     var input = panel.querySelector('input');
     var first = panel.querySelector('button');
     if (input) {

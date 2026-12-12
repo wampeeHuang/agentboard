@@ -1,5 +1,12 @@
 # Agentboard 宪法
 
+## 开发与发行单一来源
+
+- 业务代码只维护本仓库 `lib/`、`web/`；技能模块只维护 `D:/workspace/capability-map`。端口运行与桌面发行消费同一模块源，不另建 PC 业务副本。
+- `desktop-app/` 只负责桌面生命周期、系统窗口/菜单、授权、安装与构建适配。通用功能修改回业务源；平台差异显式放适配层。
+- `desktop-app/runtime/`、`library.js`、`dist/` 都是生成物，禁止手工修改，禁止作为后续开发起点。`npm start` 和 `npm run dist` 均先执行 stage；发行包记录 `runtime/build-source.json` 的源文件与输出哈希。
+- 网站分类唯一契约为 `lib/apps-schema.js` 中标记 `filter` 的字段；表单、筛选维度和 MCP 枚举由它派生。`purpose/hosting/domainType` 是可选单选；旧 `host` 描述保留兼容，不推测迁移。用户资料独立于应用源，不能随包发行。
+
 ## 架构
 
 ```
@@ -212,7 +219,7 @@ AI agent 通过 **MCP** 调工具（`lib/mcp-http.js`，Streamable HTTP，`POST 
 代码/编程/Agent/截图→前端等任务，**先查工具架再选模型，不许直接走默认模型**。
 
 **路由规则**：
-1. `agentboard_list_tools` → 筛选 `category="模型"`
+1. `agentboard_list_tools` → 先用 `catalog:true` 按稳定 ID `模型` 或历史别名找到当前名称，再用该名称筛选
 2. 按当前任务意图匹配 `capability` + `models[].type` + `models[].features`
 3. 命中 → 读该工具的 `apiBase` + `apiKeyName` + `agent_notes`（含 key） → 调 API
 4. 未命中 → 走 Claude Code 默认模型
@@ -262,6 +269,14 @@ agentboard 是骨件，不是全部。兄弟骨件各管一段，本骨件只代
 
 ## 资产边界
 
+### 桌面空应用分发（2026-12-03）
+
+- `desktop-app/` 是独立桌面构建入口，不复活旧 `desktop/` 托盘，不接管本机 Supervisor 的 3099/3110。
+- 安装包只含代码和运行时，新用户资料库为空；严禁打包作者 data、技能正文、state、集成配置或账号。
+- 桌面用户主动导入的技能完整保存于其 DATA_ROOT/skills，由 `desktop-app/skill-packages.js` 唯一写入；外部宿主目录继续只读，不自动安装发现链接。
+- 桌面首版不做整库迁移或远程链接抓取；分享仅导出用户所选技能包。收纳不等于 Agent 已安装或已验证运行。
+- 桌面会话注入独立路径、内部端口和访问凭据；发行验证使用独立测试资料，不修改作者现有库。
+
 - 应用资产在 `APP_ROOT`；用户数据在 `DATA_ROOT`（默认 `~/.agentboard/data`，`agentboard.config.json` 可指向别处）。代码不写数据根，数据根不提交。
 - `~/.claude/` 只保留 Claude Code 原生文件（宪法、skills、memory）。Agentboard 可以读、展示、索引，但不写入、不修改、不复制
 - Skills 对 Agentboard 是只读索引；`~/.claude/`、`~/.codex/`、`~/.dsh/` 里的指令文件一律不写、不比对、不派生
@@ -295,6 +310,17 @@ agentboard 是骨件，不是全部。兄弟骨件各管一段，本骨件只代
 
 巡检标准: `~/.inspector/projects-registry.json` — 本项目受 Inspector 巡检，检查项定义在 `inspection.json`
 
+
+### 标准桌面资料库（2026-12-03）
+
+桌面只保留同一应用，不增加复现专用运行模式。其技能只扫描当前资料库 skills，正文/资源/登记/图片/排序都在库内；包内稳定身份或库内相对路径用于技能 ID，不能用绝对路径。运行中失联须撤下内容并拒绝写入，放回自动恢复，换位置通过标准打开资料库入口。验收使用同一 EXE 移走/放回隔离资料，禁止用特殊来源配置替代。历史资料转换允许按用户本次授权复制技能完整资源，原宿主文件保持不变；这不授权以后自动扫描或复制宿主指令。
+
 ### 技能分类路由
 
-`agentboard_find_skills` 按 capability-map 工具登记端口读取 `/api/skill-routing`；分类目录由技能模块 `state/skill-categories.json` 唯一维护。MCP 不复制分类枚举，不写宿主技能指令。返回稳定分类 ID、当前名称、目录 revision 和技能源路径，调用前读取原文件。飞书为目录的异步镜像，迁移、失败状态和验收标准见 `D:/workspace/capability-map/docs/category-single-source-spec.md`。
+`agentboard_find_skills` 按 capability-map 工具登记端口读取 `/api/skill-routing`；分类目录由技能模块 `state/skill-categories.json` 唯一维护。MCP 不复制分类枚举，不写宿主技能指令。返回稳定分类 ID、当前名称、目录 revision 和技能源路径，调用前读取原文件。标准服务无飞书或 GitHub 后台同步。技能库的通用书签独立保存在技能数据目录 shortcuts/links.json。个人盘点不参与本地路由，验收见 docs/SKILL-LIFECYCLE-SPEC.md P1-B。
+
+### 分类维护与验收
+
+工具功能和使用方式、网站三个 filter 字段、经验类型、领域、作者和原则类型由各自 schema 或 web/shared/tool-dimensions.js 提供初始值。工具状态只读，使用方式只改名排序，表单与扫描共用接入及状态判定。首次修改后以 DATA_ROOT/state/categories/{key}.json 为准。通过 /api/categories/:key 读取或保存，写入走 registry-writes，历史值按目录别名解析。AI 使用 agentboard_list_tools({catalog:true}) 读取版本、稳定 ID 和当前写入值。技能分类独立走 agentboard_find_skills。操作与验收见 docs/CATEGORY-MANAGEMENT-SPEC.md。
+
+分类对话框、操作岛、外部入口和图标的共享源在 web/shared、web/link-controls.js 和 lib/links.js、lib/link-icons.js。技能库快捷入口存于技能模块 STATE_DIR/shortcuts/links.json，与连接器解耦。更新后运行 node scripts/sync-category-ui.js D:/workspace/capability-map 并追加 --check 复核。

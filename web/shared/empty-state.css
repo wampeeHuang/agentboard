@@ -1,0 +1,12 @@
+.tool-grid:has(> .collection-empty){display:block!important;width:auto!important}
+.collection-empty{box-sizing:border-box;min-height:clamp(260px,55vh,520px);width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:32px 16px;color:#6B7470;font:14px/1.5 'Microsoft YaHei',sans-serif}
+.collection-empty p{margin:0}
+.empty-shelf{display:flex;align-items:flex-end;justify-content:center;gap:7px;width:76px;height:64px;border-bottom:3px solid #B9C9A9;padding:0 9px 7px;box-sizing:border-box}
+.empty-shelf span{display:block;width:14px;height:38px;border-radius:4px;background:#DDE6D5}
+.empty-shelf span:nth-child(2){height:48px;background:#C8D9B5}
+.empty-shelf span:nth-child(3){height:32px;transform:rotate(-12deg);transform-origin:bottom}
+.collection-empty .empty-action{appearance:none;border:0;border-radius:999px;background:#6B9A3A;color:#fff;font:600 14px/1.4 'Microsoft YaHei',sans-serif;min-height:40px;padding:10px 22px;cursor:pointer}
+.collection-empty .empty-action:hover{background:#3E571C}
+.collection-empty .empty-action:focus-visible{outline:2px solid #3E571C;outline-offset:4px}
+.external-link-add.is-empty{width:auto;min-width:36px;padding:0 13px;gap:7px;font-size:13px}
+.tips-panel-root .empty-icon svg{width:64px;height:64px;max-width:100%;display:block;margin:auto}

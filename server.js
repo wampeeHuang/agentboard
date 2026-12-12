@@ -147,6 +147,7 @@ function createTool(body) { return registry.createTool(body, TOOLS_DIRS); }
 function updateTool(id, body) { return registry.updateTool(id, body, TOOLS_DIRS); }
 
 function startServer() {
+  require('./lib/library-presence').assertPresent();
   paths.ensureDataDirs();
   try {
     var migrated = require('./lib/migrations').run();
@@ -156,6 +157,7 @@ function startServer() {
   }
   const app = express();
   app.use(express.json());
+  app.use(require('./lib/desktop-auth'));
 
   // --- request logging (in-memory + file, date-partitioned) ---
   var LOGS_DIR = path.join(STATE_DIR, 'api-calls');

@@ -19,12 +19,8 @@ var accFilter = 'all';    // 接入形态
 var stateFilter = 'all';  // 状态
 var expandedToolDim = 'category';
 var appsData = null;
-var appFilters = { dev: 'all', host: 'all', scope: 'all' };
-var APP_DIMS = [
-  { key: 'dev',   label: '开发方式', cls: 'dim-fn',     bg: '#74A63F', tip: '按有没有本地开发服务筛选' },
-  { key: 'host',  label: '托管',     cls: 'dim-acc',    bg: '#FFFFFF', tip: '按托管链路首段筛选（腾讯云 / 阿里云 / Cloudflare / 其他）' },
-  { key: 'scope', label: '域名归属', cls: 'dim-status', bg: '#EEF4EF', tip: '按是否在 *.evopearl.com 站群下筛选' }
-];
+var appFilters = {};
+var APP_DIMS = []; // Derived from /api/apps/schema fields marked filter.
 var princData = null;
 var princF = 'all';
 
@@ -85,25 +81,15 @@ function rerenderView(page) {
 
 // ── 三维异色筛选块 ──
 // 功能分类取值从 /api/tools/schema 派生（唯一真相源），前端不再手写副本 → 与编辑表单永不漂移
+var defaultCategory, defaultPrincipleType;
 var dimCatValues = null;   // schema categoryValues
 var dimCatTips = {};       // schema categoryDefinitions[].desc（悬停气泡）
 var DIMS = [
   { key:'category', label:'功能分类', cls:'fn',     bg:'#74A63F', tip:'按工具干什么筛选。取值与编辑表单同源（schema），悬停看每类定义' },
-  { key:'acc',      label:'使用方式', cls:'acc',    bg:'#FFFFFF', tip:'按怎么用筛选', values:['网页界面','命令行','API 调用','文件夹'] },
-  { key:'state',    label:'状态',     cls:'status', bg:'#EEF4EF', tip:'按当前检测结果筛选', values:['运行中','已停止','处理中','需要处理','已停用','仅接入'] }
+  { key:'acc',      label:'使用方式', cls:'acc',    bg:'#FFFFFF', tip:'按怎么用筛选', values:[] },
+  { key:'state', label:'状态', values:[] }
 ];
-var ACC_TIPS = {
-  '网页界面':'有 Web 界面，点卡片「打开」直接进入',
-  '命令行':'用完就走的一次性命令，Claude Code 用 /触发词 调用',
-  'API 调用':'外部服务 API，无本地界面，只填地址 + 密钥'
-};
-var STATE_TIPS = {
-  '运行中':'进程在跑，界面/接口可访问',
-  '已停止':'进程没跑，点「启动」拉起',
-  '已停用':'卡片停用，AI 不可调用',
-  '仅接入':'纯远程 API，无本地进程，无需启动'
-};
-
+var categoryRows=[], accessRows=[], stateRows=[], ACC_TIPS={}, STATE_TIPS={};
 // 是否有本地进程（命令/端口/项目路径）→ 本地/远程 判定
 function hasLocalProcess(t) {
   return !!(t.startCommand || t.stopCommand || (t.ports && t.ports.length > 0) || t.port || t.projectPath);
@@ -118,24 +104,10 @@ function isApiOnly(t) {
 }
 // 接入形态：真实 type/form → 原型词汇（网页界面/命令行/API调用/文件夹）
 function getToolAcc(t) {
-  if (t.type === 'cli' || t.type === 'command') return '命令行';
-  if (t.type === 'folder') return '文件夹';
-  var hasPorts = (t.ports && t.ports.length > 0) || t.port;
-  var hasCommands = t.startCommand || t.stopCommand;
-  if (hasPorts || t.type === 'group') return '网页界面';
-  if (t.apiBase && !hasCommands) return 'API 调用';
-  if (hasCommands) return '命令行';
-  return '网页界面';
+  return accessRows.find(c=>c.id===ToolDimensions.accessId(t))?.name || t.accessName;
 }
-
-function stateLabelOf(state, t) {
-  if (['broken','incomplete','orphan','stale_path','start_failed'].indexOf(state) !== -1) return '需要处理';
-  if (state === 'disabled') return '已停用';
-  if (state === 'starting' || state === 'halting') return '处理中';
-  if (t && isApiOnly(t)) return '仅接入';
-  if (state === 'running') return '运行中';
-  if (state === 'disabled') return '已停用';
-  return '已停止'; // stopped / halting / broken / incomplete / orphan / stale_path / start_failed
+function stateLabelOf(state,t) {
+  return stateRows.find(c=>c.id===ToolDimensions.stateId(t,state))?.name || t.stateName;
 }
 function isDimActive(key, val) {
   var cur = key === 'category' ? domainFilter : key === 'acc' ? accFilter : stateFilter;
@@ -144,7 +116,15 @@ function isDimActive(key, val) {
 function buildDimBlocks() {
   var grid = document.getElementById('dimBlocks'); if (!grid) return;
   var tabs = document.getElementById('toolDimTabs'); if (!tabs) return;
-  if (dimCatValues && domainFilter !== 'all' && dimCatValues.indexOf(domainFilter) === -1) domainFilter = 'all';
+  if(dimCatValues){
+    const match=(rows,v)=>rows.find(c=>c.id===v||c.name===v||c.aliases.includes(v))?.name || 'all';
+    const previous=currentDimHash();
+    domainFilter=match(categoryRows,domainFilter);
+    accFilter=match(accessRows,accFilter);
+    stateFilter=match(stateRows,stateFilter);
+    if(location.hash.startsWith('#tools/') && (previous!==currentDimHash() || location.hash.slice(7)!==currentDimHash()))
+      history.replaceState(null,'','#tools'+(currentDimHash()?'/'+currentDimHash():''));
+  }
   tabs.innerHTML = '';
   grid.replaceChildren();
   DIMS.forEach(function(d){
@@ -176,6 +156,13 @@ function buildDimBlocks() {
         setDimFilter(d.key, v);
         if (grid.children[index]) grid.children[index].focus();
       };
+      if(d.key==='acc'&&v!=='all'){
+        option.draggable=true;option.dataset.categoryKey='acc';
+        option.dataset.categoryValue=accessRows.find(c=>c.name===v).id;
+      }
+      if(d.key==='category'&&v!=='all'&&v!=='其他'){
+        option.draggable=true;option.dataset.categoryKey='category';option.dataset.categoryValue=v;
+      }
       grid.appendChild(option);
     });
   });
@@ -242,10 +229,12 @@ function tipBubble() {
   document.body.appendChild(_tipEl);
   return _tipEl;
 }
-document.addEventListener('mouseover', function (e) {
+function showBoardTip(e) {
   var t = e.target.closest('[data-tip]');
   if (!t) return;
   var b = tipBubble();
+  const host=t.closest('dialog[open]')||document.body;
+  if(b.parentNode!==host) host.appendChild(b);
   b.textContent = t.getAttribute('data-tip') || '';
   b.style.display = 'block';
   var r = t.getBoundingClientRect();
@@ -256,7 +245,11 @@ document.addEventListener('mouseover', function (e) {
   if (y < 8) y = r.bottom + 8;
   b.style.left = x + 'px';
   b.style.top = y + 'px';
-});
+}
+document.addEventListener('mouseover',showBoardTip);
+document.addEventListener('focusin',showBoardTip);
+function hideBoardTip(){if(_tipEl)_tipEl.style.display='none';}
+for(const event of ['focusout','pointerdown','scroll','close'])document.addEventListener(event,hideBoardTip,true);
 document.addEventListener('mouseout', function (e) {
   if (e.target.closest('[data-tip]')) { if (_tipEl) _tipEl.style.display = 'none'; }
 });
@@ -315,140 +308,6 @@ async function fetchTools() {
   }
 }
 
-function safeLinkIcon(name) {
-  return /^[a-z0-9._-]+\.(svg|png|webp|ico|jpg)$/i.test(name || '') && name.indexOf('..') === -1 ? name : '';
-}
-function linkIconUrl(icon) { return /^icon-[a-f0-9]{64}\./.test(icon) ? '/api/links/icons/' + icon : '/shared/logos/' + icon; }
-function linkIconMarkup(icon) {
-  icon = safeLinkIcon(icon);
-  var glyph = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 8l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(2 0) scale(.83 1)"/></svg>';
-  // 明确宽高 + 异步解码：图未到时盒子已占位，不会把工具栏顶一下
-  return icon ? '<img src="' + escAttr(linkIconUrl(icon)) + '" alt="" width="20" height="20" decoding="async" fetchpriority="high" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="external-link-glyph" hidden>' + glyph + '</span>' : '<span class="external-link-glyph">' + glyph + '</span>';
-}
-function externalAddBtnHtml() {
-  return '<button type="button" class="external-link-add" id="addExternalLink" title="添加外部链接" aria-label="添加外部链接" onclick="openLinksModal()">＋</button>';
-}
-var LINKS_CACHE_KEY = 'agentboard-links-v1';
-function externalLinksHtml(list) {
-  return list.map(function(l) {
-    var ico = linkIconMarkup(safeLinkIcon(l.icon));
-    return '<a class="external-link" href="' + escAttr(l.url) + '" target="_blank" rel="noopener noreferrer" title="' + escAttr(l.label) + '">' +
-      '<span class="external-link-ico">' + ico + '</span><span>' + escHtml(l.label) + '</span></a>';
-  }).join('');
-}
-function loadExternalLinks() {
-  var box = document.getElementById('externalLinks');
-  if (!box) return;
-  var cached = null;
-  try { cached = JSON.parse(localStorage.getItem(LINKS_CACHE_KEY) || 'null'); } catch (_) {}
-  // 先用手上的一份把工具条画完（含图标），再去取真值——避免"岛早就在、入口后补上来"
-  if (Array.isArray(cached) && cached.length) {
-    box.innerHTML = externalLinksHtml(cached) + externalAddBtnHtml();
-    box.hidden = false;
-  }
-  fetch('/api/links', { cache: 'no-store' })
-    .then(function (res) { return res.json(); })
-    .then(function (data) {
-      var list = data && data.ok && Array.isArray(data.links) ? data.links : [];
-      try { localStorage.setItem(LINKS_CACHE_KEY, JSON.stringify(list)); } catch (_) {}
-      if (JSON.stringify(list) !== JSON.stringify(cached)) {
-        box.innerHTML = externalLinksHtml(list) + externalAddBtnHtml();
-      }
-      box.hidden = false;
-    })
-    .catch(function () { if (!Array.isArray(cached)) box.hidden = false; });
-}
-
-/* ── 外部入口管理 ── */
-function setLinkError(msg) {
-  var el = document.getElementById('linkFormError');
-  if (!el) return;
-  el.textContent = msg || '';
-  el.className = 'tf-hint' + (msg ? ' err' : '');
-}
-function renderLinksModal(list) {
-  currentExternalLinks = list || [];
-  var box = document.getElementById('linksList');
-  if (!box) return;
-  var perPage = window.innerHeight < 640 ? 1 : 2;
-  var pages = Math.max(1, Math.ceil(currentExternalLinks.length / perPage));
-  linksListPage = Math.min(linksListPage, pages - 1);
-  box.innerHTML = currentExternalLinks.slice(linksListPage * perPage, (linksListPage + 1) * perPage).map(function(l) {
-    var icon = safeLinkIcon(l.icon);
-    return '<div class="links-row">' +
-      '<span class="external-link-ico">' + linkIconMarkup(icon) + '</span>' +
-      '<div class="links-row-main"><div class="links-row-label">' + escHtml(l.label) + '</div>' +
-      '<div class="links-row-url">' + escHtml(l.url) + '</div></div>' +
-      '<button type="button" class="link-action-icon" title="编辑" aria-label="编辑 ' + escAttr(l.label) + '" onclick="editExternalLink(\'' + escAttr(l.id) + '\')"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.5 3.5 4 4M4 12l9-9a2 2 0 0 1 4 4l-9 9-5 1z"/></svg></button>' +
-      '<button type="button" class="links-row-del link-action-icon" title="删除" aria-label="删除 ' + escAttr(l.label) + '" onclick="deleteExternalLink(\'' + escAttr(l.id) + '\')"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>';
-  }).join('');
-  if (pages > 1) box.innerHTML += '<div class="links-pagination"><button type="button" class="btn" aria-label="上一页入口" ' + (linksListPage === 0 ? 'disabled' : '') + ' onclick="linksListPage--;renderLinksModal(currentExternalLinks)">‹</button><span>' + (linksListPage + 1) + ' / ' + pages + '</span><button type="button" class="btn" aria-label="下一页入口" ' + (linksListPage === pages - 1 ? 'disabled' : '') + ' onclick="linksListPage++;renderLinksModal(currentExternalLinks)">›</button></div>';
-}
-async function refreshLinksModal() {
-  try {
-    var res = await fetch('/api/links', { cache: 'no-store' });
-    var data = await res.json();
-    renderLinksModal(data && data.ok && Array.isArray(data.links) ? data.links : []);
-  } catch (_) { setLinkError('入口列表读取失败'); }
-}
-async function openLinksModal() {
-  resetLinkDraft();
-  var modal = document.getElementById('linksModal');
-  if (!modal) return;
-  modal.style.display = 'flex';
-  setLinkError('');
-  ['linkLabel', 'linkUrl'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
-  var icon = document.getElementById('linkIcon'); if (icon) icon.value = '';
-  loadLinkIconPresets();
-  updateLinkPreview();
-  setTimeout(function() { var el = document.getElementById('linkUrl'); if (el) el.focus(); }, 30);
-  await refreshLinksModal();
-}
-function closeLinksModal() {
-  linkResolveVersion++;
-  clearTimeout(linkResolveTimer);
-  if (linkResolveController) linkResolveController.abort();
-  var modal = document.getElementById('linksModal');
-  if (modal) modal.style.display = 'none';
-  setLinkError('');
-}
-async function saveExternalLink() {
-  var saveButton = document.getElementById('saveLinkButton');
-  if (saveButton.disabled) return;
-  var label = (document.getElementById('linkLabel') || {}).value || '';
-  var url = (document.getElementById('linkUrl') || {}).value || '';
-  var icon = (document.getElementById('linkIcon') || {}).value || '';
-  label = label.trim(); url = url.trim();
-  if (!label) return setLinkError('标签必填');
-  if (!/^https?:\/\//i.test(url)) return setLinkError('URL 需以 http:// 或 https:// 开头');
-  saveButton.disabled = true;
-  setLinkError('');
-  try {
-    var res = await fetch('/api/links', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: document.getElementById('linkId').value || undefined, label: label, url: url, icon: icon, openInNewTab: true })
-    });
-    var data = await res.json();
-    if (!data.ok) return setLinkError(data.error || '保存失败');
-    closeLinksModal();
-    loadExternalLinks();
-    toast('已保存入口：' + label);
-  } catch (e) { setLinkError('保存失败：' + e.message); }
-  finally { saveButton.disabled = false; }
-}
-async function deleteExternalLink(id) {
-  if (!window.confirm('删除这个外部入口？只删入口，不删目标文档。')) return;
-  try {
-    var res = await fetch('/api/links/' + encodeURIComponent(id), { method: 'DELETE' });
-    var data = await res.json();
-    if (!data.ok) { toast('删除失败：' + (data.error || '未知错误')); return; }
-    await refreshLinksModal();
-    loadExternalLinks();
-    toast('已删除入口');
-  } catch (e) { toast('删除失败：' + e.message); }
-}
-
-/* ── 应用与数据：只做「打开文件夹」和「解耦状态」 ── */
 var storageBoundary = null;
 
 function folderRowHtml(target, title, sub, path) {
@@ -619,7 +478,7 @@ function render() {
   sorted.sort(function(a,b){ return compareTools(a,b,cardOrder); });
 
   if (!sorted.length) {
-    grid.innerHTML = '<div class="empty"><p>没有工具匹配当前筛选组合</p><p style="font-size:12px;margin-top:8px"><a class="reset-link" onclick="resetDims()" title="清除所有筛选条件">← 重置全部筛选</a></p></div>';
+    grid.innerHTML = collectionEmpty('没有匹配的工具', '清除筛选', 'resetDims()');
     return;
   }
 
@@ -657,7 +516,7 @@ function classifyState(t) {
   return t.state || (t.running ? 'running' : 'stopped');
 }
 
-var TOOL_LOGO = { 'evolution-cat-editor': '/shared/logos/evolution-cat-editor.svg', 'capability-map': '/shared/logos/capability-map.svg', 'inspiration-wall': '/shared/logos/inspiration-wall.svg' };
+var TOOL_LOGO = {"dashboard": "/shared/logos/dashboard.svg", "inspiration-wall": "/shared/logos/inspiration-wall.svg", "evolution-cat-editor": "/shared/logos/evolution-cat-editor.svg", "script-editor": "/shared/logos/script-editor.svg", "drama-workbench": "/shared/logos/drama-workbench.svg", "font-shoppe": "/shared/logos/font-shoppe.svg", "vivi-design-system": "/shared/logos/vivi-design-system.svg", "capability-map": "/shared/logos/capability-map.svg"};
 
 function renderCard(t) {
   var state = classifyState(t);
@@ -1102,6 +961,7 @@ async function toggleDisabled(id) {
 
 /* ── 我的网站 ── */
 async function renderApps() {
+  await ensureAppSchema();
   if (!tools.length) { try { await fetchTools(); } catch (e) {} }  // devTool 派生本地开发需要工具列表
   try {
     var res = await fetch('/api/apps');
@@ -1113,24 +973,10 @@ async function renderApps() {
   }
 }
 /* 我的网站分类模块：从现有字段派生筛选维度，不新增站点分类数据 */
-function appDevOf(a) { return a.devTool ? '有本地开发' : '纯公网'; }
-function appHostOf(a) {
-  var h = a.host || '';
-  if (h.indexOf('腾讯云') !== -1) return '腾讯云';
-  if (h.indexOf('阿里云') !== -1) return '阿里云';
-  if (h.toLowerCase().indexOf('cloudflare') !== -1) return 'Cloudflare';
-  return '其他';
-}
-function appScopeOf(a) {
-  var h = (a.url || '').replace(/^https?:\/\//, '').split('/')[0];
-  return /(^|\.)evopearl\.com$/i.test(h) ? 'evopearl 站群' : '独立域名';
-}
-function appDimValue(key, a) {
-  return key === 'dev' ? appDevOf(a) : key === 'host' ? appHostOf(a) : appScopeOf(a);
-}
+function appDimValue(key, a) { return a[key] || '未填写'; }
 function appList() {
   return (appsData || []).filter(function(a){
-    return ['dev', 'host', 'scope'].every(function(k){
+    return APP_DIMS.every(function(d){ var k = d.key;
       return appFilters[k] === 'all' || appDimValue(k, a) === appFilters[k];
     });
   });
@@ -1145,11 +991,11 @@ function buildAppDims() {
   APP_DIMS.forEach(function(d){
     var counts = {};
     data.forEach(function(a){ var v = appDimValue(d.key, a); counts[v] = (counts[v] || 0) + 1; });
-    var vals = Object.keys(counts).sort(function(x, y){ return counts[y] - counts[x] || (x < y ? -1 : 1); });
+    var vals = d.options.filter(Boolean); if(counts['未填写']) vals.push('未填写');
     if (appFilters[d.key] !== 'all' && vals.indexOf(appFilters[d.key]) === -1) appFilters[d.key] = 'all';
     html += '<div class="dim-block ' + d.cls + '" style="--b:' + d.bg + '" data-tip="' + escAttr(d.tip) + '"><div class="dim-block-title">' + d.label + '<span class="dim-arr">></span></div><div class="dim-block-opts">';
     html += appOptHtml(d.key, 'all', '全部', data.length);
-    vals.forEach(function(v){ html += appOptHtml(d.key, v, v, counts[v]); });
+    vals.forEach(function(v){ html += appOptHtml(d.key, v, v, counts[v]||0); });
     html += '</div></div>';
   });
   el.innerHTML = html;
@@ -1162,17 +1008,17 @@ function setAppDim(key, val) {
   paintApps();
 }
 function resetAppDims() {
-  appFilters = { dev: 'all', host: 'all', scope: 'all' };
+  appFilters = {}; APP_DIMS.forEach(function(d){ appFilters[d.key] = 'all'; });
   buildAppDims();
   paintApps();
 }
 function paintApps() {
   var grid = document.getElementById('appGrid'); if (!grid) return;
   if (!appsData) { grid.innerHTML = '<div class="empty" role="status">正在读取网站清单…</div>'; return; }
-  if (!appsData.length) { grid.innerHTML = '<div class="empty">还没有网站 —— 点上方 + 添加网站。</div>'; return; }
+  if (!appsData.length) { grid.innerHTML = collectionEmpty('还没有网站', '添加网站', 'openAppModal()'); return; }
   var list = appList();
   if (!list.length) {
-    grid.innerHTML = '<div class="empty"><p>没有网站匹配当前筛选组合</p><p style="font-size:12px;margin-top:8px"><a class="reset-link" onclick="resetAppDims()" title="清除所有筛选条件">← 重置全部筛选</a></p></div>';
+    grid.innerHTML = collectionEmpty('没有匹配的网站', '清除筛选', 'resetAppDims()');
     return;
   }
   if (isListView('apps')) { grid.innerHTML = renderAppTable(list); return; }
@@ -1197,7 +1043,7 @@ function appCard(a) {
     + '<div class="card-top"><span class="card-ico">' + escHtml(ico) + '</span><div class="card-name">' + escHtml(a.name) + '</div><span class="card-drag-handle" draggable="true" title="拖拽排序"></span></div>'
     + '<div class="card-meta-row">'
     + '<span class="cf"><span class="cf-l">地址</span><a class="card-domain" href="' + escAttr(a.url || '#') + '" target="_blank" data-tip="' + escAttr(a.url || '') + '">' + escHtml(appDomainOf(a)) + ' ↗</a></span>'
-    + '<span class="cf"><span class="cf-l">托管</span><span class="card-val">' + escHtml(a.host || '—') + '</span></span>'
+    + '<span class="cf"><span class="cf-l">托管</span><span class="card-val">' + escHtml(a.hosting || a.host || '未填写') + '</span></span>'
     + (dev ? '<span class="cf"><span class="cf-l">本地</span><span class="card-val">' + escHtml(dev) + '</span></span>' : '')
     + '<span class="cf"><span class="cf-l">描述</span><span class="card-desc' + (a.description ? '' : ' placeholder') + '" data-tip="' + escAttr(a.description || '') + '">' + escHtml(desc) + '</span></span>'
     + '</div>'
@@ -1234,7 +1080,7 @@ function renderAppRow(a) {
     + '<td class="aa-url">' + (a.url
       ? '<a class="asset-link" href="' + escAttr(a.url) + '" target="_blank" data-tip="' + escAttr(a.url) + '">' + escHtml(domain) + ' ↗</a>'
       : '<span class="asset-muted">—</span>') + '</td>'
-    + '<td class="aa-host"><span class="asset-mono" data-tip="' + escAttr(a.host || '') + '">' + escHtml(a.host || '—') + '</span></td>'
+    + '<td class="aa-host"><span class="asset-mono" data-tip="' + escAttr(a.host || '') + '">' + escHtml(a.hosting || a.host || '未填写') + '</span></td>'
     + '<td class="aa-dev">' + (dev ? '<span class="asset-mono">' + escHtml(dev) + '</span>' : '<span class="asset-muted">—</span>') + '</td>'
     + '<td class="aa-desc"><span class="asset-desc' + (a.description ? '' : ' placeholder') + '" data-tip="' + escAttr(a.description || '') + '">' + escHtml(a.description || '—') + '</span></td>'
     + '<td class="aa-actions"><div class="card-actions asset-actions">'
@@ -1360,9 +1206,10 @@ function compareTools(a, b, cardOrder) {
   if (ai !== -1 && bi !== -1) return ai - bi;
   if (ai !== -1) return -1;
   if (bi !== -1) return 1;
-  var catOrder = {'模型':0, 'Agent':1, '设施':2, '获取':3, '查阅':4, '创作':5, '职能':6};
-  var ca = catOrder[a.category] != null ? catOrder[a.category] : 99;
-  var cb = catOrder[b.category] != null ? catOrder[b.category] : 99;
+  var ca = (dimCatValues || []).indexOf(a.category);
+  var cb = (dimCatValues || []).indexOf(b.category);
+  if (ca < 0) ca = Infinity;
+  if (cb < 0) cb = Infinity;
   if (ca !== cb) return ca - cb;
   if (a.running && !b.running) return -1;
   if (!a.running && b.running) return 1;
@@ -1438,11 +1285,9 @@ function persistToolOrder(gridEl) {
 }
 
 /* ── 原则库（决策框架，经验日志同款呈现） ── */
-var PRINC_DEFS=[['all','全部'],['review','审查'],['design','设计'],['architecture','架构'],['governance','治理'],['engineering','工程'],['communication','沟通']];
-var PRINC_CHAR={'review':'审','design':'设','architecture':'构','governance':'治','engineering':'工','communication':'沟'};
-var PRINC_LABEL={'review':'审查方法','design':'设计原则','architecture':'架构决策','governance':'治理','engineering':'工程','communication':'沟通'};
-
+var PRINC_DEFS=[], PRINC_LABEL={}, PRINC_CHAR={};
 async function renderPrinciples() {
+  await ensurePrincSchema();
   if (!princData) {
     try {
       var res = await fetch('/api/principles');
@@ -1461,7 +1306,7 @@ async function renderPrinciples() {
   });
   document.getElementById('princGrid').innerHTML = list.length
     ? (isListView('principles') ? renderPrincTable(list) : list.map(princCard).join(''))
-    : '<div class="empty">没有匹配的原则</div>';
+    : collectionEmpty(princData.length ? '没有匹配的原则' : '还没有原则', '添加原则', 'openNewPrinc()');
 }
 function renderPrincDims() {
   var el = document.getElementById('princDimBlocks'); if (!el) return;
@@ -1470,7 +1315,7 @@ function renderPrincDims() {
   var html = '<div class="dim-block dim-fn" style="--b:#74A63F"><div class="dim-block-title">类型<span class="dim-arr">></span></div><div class="dim-block-opts">';
   PRINC_DEFS.forEach(function(d){
     var cnt = d[0] === 'all' ? (princData || []).length : (counts[d[0]] || 0);
-    html += '<span class="dim-opt' + (princF === d[0] ? ' active' : '') + '" onclick="setPrincF(\'' + d[0] + '\')">' + d[1] + '<span class="d-n">' + cnt + '</span></span>';
+    html += '<span class="dim-opt' + (princF === d[0] ? ' active' : '') + '" data-principle="' + escAttr(d[0]) + '" onclick="setPrincF(\'' + d[0] + '\')">' + escHtml(d[1]) + '<span class="d-n">' + cnt + '</span></span>';
   });
   html += '</div></div>';
   el.innerHTML = html;
@@ -1553,6 +1398,12 @@ async function ensurePrincSchema() {
     var res = await fetch('/api/principles/schema');
     var data = await res.json();
     princFields = (data.ok && data.schema && data.schema.fields) || [];
+    const types=data.schema.typeValues;
+    defaultPrincipleType=data.schema.defaultType;
+    PRINC_DEFS=[['all','全部'],...types.map(t=>[t.value,t.label])];
+    PRINC_LABEL=Object.fromEntries(PRINC_DEFS);
+    PRINC_CHAR=Object.fromEntries(types.map(t=>[t.value,Array.from(t.label)[0]]));
+    if(!PRINC_LABEL[princF]) princF='all';
   } catch (e) { princFields = []; }
   return princFields;
 }
@@ -1586,7 +1437,7 @@ async function openNewPrinc() {
   renderPrincFields();
   princModalState = 'new'; princEditingFile = null;
   document.getElementById('princModalTitle').textContent = '新增原则';
-  princSet('type', 'review');
+  princSet('type', defaultPrincipleType || PRINC_DEFS[1][0]);
   princSet('title', '');
   princSet('date', princToday());
   princSet('source', '');
@@ -1617,7 +1468,7 @@ async function openEditPrinc(file) {
     var h1 = rest.match(/^#\s+(.+)$/m);
     if (h1) { title = h1[1].trim(); rest = rest.slice(h1.index + h1[0].length).replace(/^\n+/, ''); }
     var sec = parsePrincSections(rest);
-    princSet('type', type);
+    princSet('type', princData?.find(p=>p.file===file)?.type || type);
     princSet('date', date);
     princSet('source', source);
     princSet('title', title);
@@ -1683,6 +1534,8 @@ async function ensureAppSchema() {
     var res = await fetch('/api/apps/schema');
     var data = await res.json();
     appFields = (data.ok && data.schema && data.schema.fields) || [];
+    APP_DIMS = appFields.filter(function(f){return f.filter;}).map(function(f){ return {key:f.key,label:f.label,options:f.options,tip:'按'+f.label+'筛选',cls:'dim-acc',bg:'#FFFFFF'}; });
+    APP_DIMS.forEach(function(d){ if (!appFilters[d.key]) appFilters[d.key]='all'; });
   } catch (e) { appFields = []; }
   return appFields;
 }
@@ -1711,7 +1564,7 @@ function appFieldHtml(f) {
     return '<div class="field"><label>' + f.label + req + '</label><textarea id="app-f-' + f.key + '" rows="' + (f.rows || 2) + '" placeholder="' + f.placeholder + '"></textarea></div>';
   }
   if (f.type === 'select') {
-    var opts = (f.options || []).map(function (o) { return '<option value="' + optVal(o) + '">' + optLabel(o) + '</option>'; }).join('');
+    var opts = (f.options || []).map(function (o) { return '<option value="' + escAttr(optVal(o)) + '">' + escHtml(optLabel(o) || '请选择（可跳过）') + '</option>'; }).join('');
     if (f.custom) opts += '<option value="__custom__">自定义…</option>';
     var html = '<div class="field"><label>' + f.label + req + '</label><select id="app-f-' + f.key + '"' + (f.custom ? ' onchange="appCustomToggle(\'' + f.key + '\')"' : '') + '>' + opts + '</select>';
     if (f.custom) html += '<input id="app-f-' + f.key + '-custom" type="text" placeholder="' + f.customPlaceholder + '" style="display:none;margin-top:6px">';
@@ -1795,7 +1648,7 @@ async function saveApp() {
   (appFields || []).forEach(function (f) {
     var v = appVal(f);
     if (f.required || f.formOnly) body[f.key] = v;
-    else if (v !== '') body[f.key] = v;
+    else if (f.filter || v !== '') body[f.key] = v;
   });
   try {
     var res = await fetch(appModalState === 'edit' ? '/api/apps/' + encodeURIComponent(appEditingId) : '/api/apps', {
@@ -1891,6 +1744,7 @@ function renderAuditDims() {
   var defs = [
     { key: 'all', label: '全部' },
     { key: 'schema', label: 'Manifest 契约' },
+    ...(auditData?.skills ? [{key:'skills',label:'技能与入口'}] : []),
     { key: 'brand',  label: '品牌漂移' },
     { key: 'tree',   label: '三树一致性' },
     { key: 'docs',   label: '文档新鲜度' },
@@ -1931,10 +1785,11 @@ function renderAudit() {
   var el = document.getElementById('auditGrid');
   if (!el) return;
   if (!auditData) {
-    el.innerHTML = '<div class="audit-idle">点上方「开始巡检」按钮，手动跑一遍五处检查；每处结果可逐条核验</div>';
+    el.innerHTML = '<div class="audit-idle">点上方「开始巡检」按钮，手动运行检查；每处结果可逐条核验</div>';
     return;
   }
   var html = auditSummaryHtml();
+  if (auditData.skills && (auditF === 'all' || auditF === 'skills')) html += auditSection('skills','技能与入口','按来源汇总，检查项可能重叠。<a href="#capabilities">打开技能库</a>',auditData.skills,'schema');
   if (auditF === 'all' || auditF === 'schema') html += auditSection('schema', 'Manifest 契约', '工具注册表格式——每份 manifest.json 必须符合固定字段，格式错了工具上架会缺信息、agent 定位不到；删了 manifest 或启动文件的孤儿目录也在这里报', auditData.schema, 'schema');
   if (auditF === 'all' || auditF === 'brand') html += auditSection('brand', '品牌漂移', '页面配色——token 色值必须与 vivi 设计系统一致，跑偏了换肤时颜色会错乱', auditData.brand, 'brand');
   if (auditF === 'all' || auditF === 'tree') html += auditSection('tree', '三树一致性', '文档目录——AGENTS.md / README / 说明书三份目录树必须跟真实文件对得上，对不上就是文档和代码脱节', auditData.tree, 'tree');
@@ -1986,6 +1841,7 @@ function auditItemHtml(it) {
 function auditSummaryHtml() {
   var c = { err: 0, warn: 0, ok: 0 };
   var secs = [];
+  if (auditData.skills && (auditF === 'all' || auditF === 'skills')) secs.push(['schema',auditData.skills]);
   if (auditF === 'all' || auditF === 'schema') secs.push(['schema', auditData.schema]);
   if (auditF === 'all' || auditF === 'brand') secs.push(['brand', auditData.brand]);
   if (auditF === 'all' || auditF === 'tree') secs.push(['tree', auditData.tree]);
@@ -2073,7 +1929,15 @@ async function ensureToolSchema() {
     if (data.ok && data.schema) {
       tfFields = data.schema.fields || [];
       tfCatSuggest = data.schema.catSuggest || {};
+      categoryRows=data.schema.categoryRows;
+      accessRows=data.schema.access;
+      stateRows=data.schema.states;
+      DIMS.find(d=>d.key==='acc').values=accessRows.map(c=>c.name);
+      DIMS.find(d=>d.key==='state').values=stateRows.map(c=>c.name);
+      ACC_TIPS=Object.fromEntries(accessRows.map(c=>[c.name,c.desc]));
+      STATE_TIPS=Object.fromEntries(stateRows.map(c=>[c.name,c.desc]));
       dimCatValues = data.schema.categoryValues || [];
+      defaultCategory=data.schema.defaultCategory || dimCatValues[0];
       var defs = data.schema.categoryDefinitions || {};
       dimCatTips = {};
       Object.keys(defs).forEach(function(c){ dimCatTips[c] = defs[c].desc || ''; });
@@ -2262,7 +2126,7 @@ async function openToolForm(id, mode) {
   var ver = isNew ? '' : (t && (t.version || (t.runtime && t.runtime.version) || ''));
   document.getElementById('f-version').textContent = ver || '—';
   setv('f-icon', isNew ? '' : (t && t.icon || ''));
-  setv('f-category', isNew ? '模型' : (t && t.category ? t.category : '模型'));
+  setv('f-category', isNew ? defaultCategory : (t?.category || defaultCategory));
   var typeVal = isNew ? 'service' : (t && t.type ? t.type : 'service');
   document.getElementById('f-form').value = typeVal;
   setv('f-loc', isNew ? ((typeVal === 'api') ? '远程' : '本地') : ((t && (t.loc || getToolLoc(t))) || '本地'));
@@ -2382,13 +2246,7 @@ function typeOf() {
   function v(fid){ var el = document.getElementById(fid); return el ? el.value.trim() : ''; }
   return {
     loc: v('f-loc') || ((f === 'api') ? '远程' : '本地'),
-    acc: (function(){
-      if (f === 'cli' || f === 'group') return ['命令行'];
-      if (f === 'folder') return ['文件夹'];
-      if (f === 'api') return v('f-api-api') ? ['API 调用'] : ['网页界面'];
-      var a = []; if (v('f-port') || v('f-url')) a.push('网页界面'); if (v('f-api')) a.push('API 调用');
-      return a.length ? a : ['网页界面'];
-    })()
+    acc: [getToolAcc({...((tfMode==='new'||tfMode==='register')?{}:tfTool),...JSON.parse(JSON.stringify(buildManifest()))})]
   };
 }
 function tfRender() {
@@ -2482,7 +2340,7 @@ function buildManifest() {
   mf.tags = (_trialEl && _trialEl.checked) ? ['试用'] : []; // 总是输出：空数组 = 清标签（PUT 是合并语义，靠它去除）
   mf.rating = Number(v('f-rating')) || 0;
   var _ackEl = document.getElementById('f-category-ack');
-  if (_ackEl && _ackEl.checked) mf.categoryAck = true;
+  if (_ackEl) mf.categoryAck = _ackEl.checked;
   if (v('f-notes')) mf.agent_notes = v('f-notes');
   var confs = v('f-conflicts').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
   if (confs.length) mf.conflicts = confs;
@@ -2537,27 +2395,21 @@ function pickIcon(e) {
   document.getElementById('icon-panel').style.display = 'none';
   tfRender();
 }
-function confirmDelete(id) {
-  var t = tools.find(function(x){ return x.id === id; });
-  var label = t && t.name ? t.name : id;
-  if (!window.confirm('确认删除工具「' + label + '」（id: ' + id + '）？\n将删除整个 tools/' + id + '/ 目录，不可恢复。')) return;
-  doDelete(id);
-}
 function confirmDeleteForm() {
-  if (!tfId) return;
-  var t = tools.find(function(x){ return x.id === tfId; });
-  var label = t && t.name ? t.name : tfId;
-  if (!window.confirm('确认删除工具「' + label + '」（id: ' + tfId + '）？\n将删除整个 tools/' + tfId + '/ 目录，不可恢复。')) return;
-  doDelete(tfId);
+  if (tfId) confirmDelete(tfId);
 }
-async function doDelete(id) {
+async function confirmDelete(id) {
+  var t = tfTool;
+  if (!t || t.id!==id || !t.manifestRevision) return alert('登记版本不可用，请刷新后重新核对');
+  var file = 'tools/'+id+'/manifest.json';
+  if (!window.confirm('移除「'+(t && t.name || id)+'」的登记？\n仅重命名 '+file+'。不会卸载软件、停止服务或删除其他文件。')) return;
   try {
-    var res = await fetch('/api/tools/' + id + '?confirm=true', { method: 'DELETE' });
+    var res = await fetch('/api/tools/'+encodeURIComponent(id)+'?confirm='+encodeURIComponent(file)+'&revision='+encodeURIComponent(t.manifestRevision), {method:'DELETE'});
     var data = await res.json();
+    if (!data.ok) return alert('移除失败：'+(data.error || '未知错误'));
     closeModal();
     fetchTools();
-    if (!data.ok) alert('删除失败：' + (data.error || '未知错误'));
-  } catch(e) { alert('删除失败：' + e.message); }
+  } catch(e) { alert('移除失败：'+e.message); }
 }
 
 async function viewLogs(id) {

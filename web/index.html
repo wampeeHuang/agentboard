@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script>try{if(localStorage.getItem('agentboard-sidebar-collapsed')==='1')document.documentElement.classList.add('sidebar-collapsed');}catch(e){}</script>
 <title>工具架 · Agentboard</title>
-<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="icon" type="image/svg+xml" href="/logo.svg?v=brand-20261205">
 <!-- Google Fonts removed: blocked by GFW in China. System font stack used instead. -->
 <link rel="stylesheet" href="/_tokens.css">
 <link rel="stylesheet" href="/_style.css">
 <link rel="stylesheet" href="/shared/tips-panel.css">
+<link rel="stylesheet" href="/shared/empty-state.css">
 <link rel="stylesheet" href="/shared/back-to-top.css">
 </head>
 <body>
@@ -40,7 +41,7 @@ OCR:  Tesseract OCR (pytesseract)
 
 <aside class="sidebar">
   <div class="sidebar-logo">
-    <img class="logo-glyph" src="/logo.svg" alt="Agentboard">
+    <img class="logo-glyph" src="/logo.svg?v=brand-20261205" alt="Agentboard">
     <div class="logo-name">Agentboard</div>
   </div>
   <nav class="nav" id="nav">
@@ -91,13 +92,9 @@ OCR:  Tesseract OCR (pytesseract)
         <span class="island-divider tools-dimension-divider"></span>
         <button type="button" class="island-button" data-island-toggle="search" data-label="搜索工具" aria-label="搜索工具" aria-expanded="false" aria-controls="islandSearch"><i data-icon="search"></i><span>搜索</span><i class="island-dot" hidden></i></button>
         <span class="island-divider"></span>
-        <button type="button" class="island-button" data-island-toggle="menu" aria-label="新增" aria-expanded="false" aria-controls="islandAdd"><i data-icon="add"></i><span>新增</span></button>
+        <button type="button" class="island-button" data-tip="新增工具" aria-label="新增工具" onclick="ActionIsland.close();openToolForm(null,'new')"><i data-icon="add"></i><span>新增</span></button>
         <div class="island-panel island-search" id="islandSearch" hidden>
           <input id="searchInput" type="search" aria-label="搜索工具" placeholder="搜索工具…" oninput="updateToolSearch()">
-        </div>
-        <div class="island-panel island-menu" id="islandAdd" hidden>
-          <button type="button" onclick="openToolForm(null,'new')"><i data-icon="add"></i> 新增工具<span>注册本机工具或服务</span></button>
-          <button type="button" onclick="openLinksModal()"><i data-icon="external"></i> 外部入口<span>添加或管理常用网页链接</span></button>
         </div>
         <span class="island-divider"></span>
         <button type="button" class="view-switch" data-view-switch="tools" aria-label="切换视图" onclick="toggleViewMode('tools')">
@@ -225,31 +222,6 @@ OCR:  Tesseract OCR (pytesseract)
 <div class="toast" id="toast"></div>
 
 <!-- ── 外部入口管理（通用 link，不绑定供应商） ── -->
-<div class="modal-mask" id="linksModal" onclick="if(event.target===this)closeLinksModal()">
-  <div class="modal modal-sm">
-    <div class="modal-head">
-      <span class="modal-title">外部入口</span>
-      <button type="button" class="modal-close link-action-icon" aria-label="关闭外部入口" title="关闭" onclick="closeLinksModal()"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
-    </div>
-    <div class="modal-body">
-      <div class="links-list" id="linksList"></div>
-      <div class="links-form">
-        <input id="linkId" type="hidden"><input id="linkIcon" type="hidden">
-        <div class="field"><label for="linkUrl">链接地址</label><input id="linkUrl" type="url" placeholder="粘贴 https://… 链接，自动识别图标" oninput="queueLinkResolve()"></div>
-        <div class="field"><label for="linkLabel">入口名称</label><input id="linkLabel" type="text" maxlength="48" placeholder="例：密钥管理中心" oninput="linkNameEdited=true;updateLinkPreview()"></div>
-        <div class="link-preview-row"><button type="button" class="link-icon-island" id="linkIconToggle" aria-label="选择图标" title="选择图标" aria-expanded="false" aria-controls="linkIconPicker" onclick="toggleLinkIconPicker()"><span id="linkPreview"></span></button></div>
-        <div id="linkIconPicker" class="link-icon-picker" hidden></div>
-        <div id="linkResolveStatus" hidden></div>
-        <div class="tf-hint" id="linkFormError"></div>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <span class="modal-spacer"></span>
-      <button class="btn go" id="saveLinkButton" onclick="saveExternalLink()">添加</button>
-    </div>
-  </div>
-</div>
-
 <!-- ── 编辑表单 modal（edit-form.html 原样搬来） ── -->
 <div class="modal-mask" id="editModal" onclick="if(event.target===this)closeModal()">
   <div class="modal">
@@ -267,7 +239,7 @@ OCR:  Tesseract OCR (pytesseract)
         <div class="form-actions">
           <button class="btn go" onclick="saveTool()">保存</button>
           <button class="btn" onclick="closeModal()">取消</button>
-          <button class="btn del" id="delBtn" onclick="deleteTool()">删除工具</button>
+          <button class="btn del" id="delBtn" onclick="deleteTool()">移除登记</button>
           <span class="hint" id="formHint">保存 = 生成 manifest.json + 校验通过才写盘。删除需二次确认。</span>
         </div>
 
@@ -348,13 +320,23 @@ window.TIPS_CFG = {
   normBody: function (d) { return typeof d === 'string' ? d : (d && d.content) || ''; }
 };
 </script>
+<link rel="stylesheet" href="/shared/category-editor.css">
+<script src="/shared/category-editor.js"></script>
 <script src="/shared/filter-island.js"></script>
+<script src="/shared/empty-state.js"></script>
 <script src="/shared/tips-panel.js"></script>
 <script src="/shared/icon-lib.js"></script>
 <script src="/shared/ds-icons.js"></script>
 <script src="/shared/action-island.js"></script>
-<script src="/_script.js"></script>
+<script src="/shared/tool-dimensions.js"></script>
+<link rel="stylesheet" href="/shared/external-links.css">
+<script src="/shared/external-links.js"></script>
 <script src="/link-controls.js"></script>
+<script src="/_script.js"></script>
+<link rel="stylesheet" href="/shared/modal-drag.css">
+<script src="/shared/modal-drag.js"></script>
+<script src="/categories.js"></script>
+
 <script src="/shared/back-to-top.js"></script>
 </body>
 </html>
