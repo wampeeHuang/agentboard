@@ -86,11 +86,10 @@ description 全部 ≥10 字，且已内建用户三段式：
 | starting / halting | 启动中 / 停止中 | 蓝 info / 橙 warning | — |
 | broken | 损坏 | 红 error | 修复 manifest |
 | incomplete | 不完整 | 琥珀 warning | 补全字段 |
-| orphan | 游离 | 紫 info | 注册为工具 |
 | stale_path | 路径失效 | 棕 warning | 迁移路径 |
 | disabled | 已停用 | 灰·透明 neutral | 重新启用 |
 
-**2026-08-21 决策**：枚举定 9 种（过渡态 starting/halting 计 1）。`start_failed` 独立，不再归入 stopped。
+只凭目录不生成工具卡。主动移除只删除登记文件，桌面版仍对意外失联的已有登记提示修复。`start_failed` 独立，不再归入 stopped。
 
 **同一张卡**：坏卡 = 正常卡换徽章色 + 动作按钮换恢复动作，尺寸、结构不变。
 

@@ -1,0 +1,21 @@
+/* Common one-click handoff and overflow actions. */
+.call-actions{display:flex;align-items:center;gap:4px}
+button:is(.call-copy,.call-more){
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;
+  height:32px;width:32px;padding:0;border:0;border-radius:9px;cursor:pointer;
+  background:var(--paper-tint);color:var(--deep);font:700 12px/1 var(--font-body)
+}
+button.call-copy{width:50px;background:color-mix(in srgb,var(--green) 15%,white);color:var(--deep)}
+button.call-copy svg{color:var(--green)}
+button:is(.call-copy,.call-more) svg{width:16px;height:16px;pointer-events:none}
+button:is(.call-copy,.call-more):is(:hover,:focus-visible,[aria-expanded=true]):not([aria-disabled=true]),
+.call-actions:has(:popover-open) .call-more{background:var(--green);color:var(--on-brand)}
+button.call-copy:is(:hover,:focus-visible):not([aria-disabled=true]) svg{color:inherit}
+button.call-copy[aria-disabled=true]{background:var(--paper-tint);color:var(--text-muted);cursor:not-allowed}
+button.call-copy[aria-disabled=true] svg{color:inherit}
+.tool-options{position:fixed;inset:auto;margin:0;padding:6px;border:0;min-width:154px;
+  max-width:calc(100vw - 16px);border-radius:12px;background:var(--paper);box-shadow:0 6px 24px rgba(var(--ink-rgb),.16)}
+.tool-options button{display:flex;align-items:center;gap:10px;white-space:nowrap;width:100%;height:36px;padding:0 12px;
+  border:0;border-radius:8px;background:none;color:var(--ink);font:14px var(--font-body);cursor:pointer}
+.tool-options button:is(:hover,:focus-visible){background:var(--paper-tint)}
+.tool-options svg{width:18px;height:18px}

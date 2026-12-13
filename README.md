@@ -8,7 +8,7 @@ Agentboard is a local tool control plane. Drop a `manifest.json` in the `tools/`
 
 你机器上跑着十几个本地服务——ComfyUI、Ollama、Stable Diffusion、各种 Web UI。记不住端口号，不知道哪个在跑，想停一个找不到进程。Agentboard 解决这件事。
 
-[技能管理与验收](docs/SKILL-SIMPLIFICATION.md) · 个人技能通过开关控制 AI 检索，点击垃圾桶预检、确认删除。「状态」可查看外部技能及隐藏项。飞书等快捷入口只用于跳转。工具的「移除登记」保留项目、程序与运行进程。
+[技能管理与验收](docs/SKILL-SIMPLIFICATION.md) · 个人技能通过开关控制 AI 检索，点击垃圾桶预检、确认删除。「状态」可查看外部技能及隐藏项。飞书等快捷入口只用于跳转。工具的「移除登记」只删除 manifest.json，不备份。保留目录、程序与运行进程，可用原 ID 重新登记。
 
 **一张卡片一个工具。** 每个工具一个 manifest.json 文件，仪表盘自动发现。绿色 = 运行中，灰色 = 已停止。点按钮启动/停止，点链接打开。刷新即更新，不需要重启。
 
@@ -192,6 +192,7 @@ Or create a directory and manifest manually:
   web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/card-actions.css
   web/shared/category-editor.css
   web/shared/category-editor.js
   web/shared/ds-icons.js
@@ -384,6 +385,7 @@ Both planes share one truth source: `tools/{id}/manifest.json`. All registry wri
   web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/card-actions.css
   web/shared/category-editor.css
   web/shared/category-editor.js
   web/shared/ds-icons.js

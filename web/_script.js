@@ -739,14 +739,11 @@ function toolStateBtns(t, state, compact) {
 function toolOpenBtn(t, compact) {
   if (!(t.url && (t.running || isVirtual(t)))) return '';
   var isOpened = opened[t.id];
-  return toolAction(t, compact, isOpened ? 'open-done' : 'open', 'new-window', isOpened ? '打开中' : '打开',
+  return toolAction(t, compact, isOpened ? 'open-done' : 'open', 'new-window', isOpened ? '重新打开' : '打开',
     'event.preventDefault();verifyAndOpen(event.currentTarget,\'' + t.id + '\',this.getAttribute(\'href\'))', t.url);
 }
 function toolPublicBtn(t, compact) {
   return t.publicUrl ? toolAction(t, compact, 'pub', 'external', '打开公网站点', '', t.publicUrl) : '';
-}
-function toolEditBtn(t, compact) {
-  return toolAction(t, compact, 'edit', 'edit', '编辑', 'openToolForm(\'' + t.id + '\',\'edit\')');
 }
 function toolToggleHtml(t, compact) {
   var v = isVirtual(t);
@@ -760,13 +757,85 @@ function toolToggleHtml(t, compact) {
     + (compact ? '' : '<span class="toggle-label' + (t.disabled ? '' : ' on') + '">' + label + '</span>')
     + '</label>';
 }
+function toolCopyBlock(t) {
+  if (!t || t.disabled || t.state === 'disabled') return '工具已停用，请先启用';
+  if (['broken','orphan','incomplete','stale_path'].includes(t.state)) return '请先修复工具登记';
+  return '';
+}
+
+async function copyToolCall(button) {
+  const id = button.closest('[data-id]').dataset.id;
+  const tool = tools.find(t => t.id === id);
+  const reason = toolCopyBlock(tool);
+  if (reason) return showToast(reason);
+  const text = '请使用 Agentboard 中 ID 为「' + id + '」的工具完成本次任务。\n'
+    + '先调用 agentboard_get_tool(' + JSON.stringify({id}) + ')，核对启用状态、冲突与调用说明。'
+    + '如果无法访问或执行，请说明原因，不要自行替换工具。\n\n';
+  try {
+    await navigator.clipboard.writeText(text);
+    hideBoardTip();
+    button.innerHTML = vviIcon('confirm') + 'AI';
+    button.dataset.tip = '已复制调用指令';
+    clearTimeout(button.copyTimer);
+    button.copyTimer = setTimeout(() => {
+      button.innerHTML = vviIcon('copy') + 'AI';
+      button.dataset.tip = '复制调用指令';
+    },1500);
+  } catch (_) { showToast('复制失败，请检查剪贴板权限'); }
+}
+
+async function revealToolFolder(id) {
+  try {
+    const res = await fetch('/api/tools/folder/' + encodeURIComponent(id), {method:'POST'});
+    const data = await res.json();
+    if (!res.ok || !data.ok) showToast(data.error || '打开文件夹失败');
+  } catch (_) { showToast('无法打开文件夹，请检查工具架服务'); }
+}
+
+function toolUtilities(t) {
+  const label = escAttr(t.name || t.id);
+  const blocked = toolCopyBlock(t);
+  const folder = t.projectPath ? '打开文件夹' : '打开登记文件夹';
+  const menu = 'tool-options-' + escAttr(t.id);
+  return '<div class="call-actions">'
+    + '<button type="button" class="call-copy" aria-label="复制调用指令：'+label+'" aria-disabled="'+!!blocked+'" data-tip="'+(blocked||'复制调用指令')+'" onclick="copyToolCall(this)">'+vviIcon('copy')+'AI</button>'
+    + '<button type="button" class="call-more" aria-label="更多操作：'+label+'" data-tip="更多操作" popovertarget="'+menu+'">'+vviIcon('more')+'</button>'
+    + '<div class="tool-options" popover id="'+menu+'" onbeforetoggle="placeToolOptions(event,this)">'
+    + '<button type="button" onclick="this.parentNode.hidePopover();openToolForm(\''+t.id+'\',\'edit\')">'+vviIcon('edit')+'编辑信息</button>'
+    + '<button type="button" onclick="this.parentNode.hidePopover();revealToolFolder(\''+t.id+'\')">'+vviIcon('open')+folder+'</button>'
+    + (t.manifestRevision ? '<button type="button" class="remove-registration" onclick="removeFromToolMenu(this)">'+vviIcon('delete')+'移除登记</button>' : '')
+    + '</div></div>';
+}
+
+function removeFromToolMenu(button) {
+  const id = button.closest('[data-id]').dataset.id;
+  button.parentNode.hidePopover();
+  confirmDelete(tools.find(tool => tool.id === id));
+}
+
+function placeToolOptions(event, panel) {
+  if (event.newState !== 'open') return;
+  hideBoardTip();
+  const r = panel.previousElementSibling.getBoundingClientRect();
+  const needed = panel.children.length * 36 + 25;
+  const above = innerHeight - r.bottom < needed && r.top > innerHeight - r.bottom;
+  panel.style.right = Math.min(Math.max(innerWidth-r.right,8),Math.max(8,innerWidth-196))+'px';
+  panel.style.top = above ? 'auto' : r.bottom + 5 + 'px';
+  panel.style.bottom = above ? innerHeight-r.top+5+'px' : 'auto';
+}
+function closeToolOptions() {
+  document.querySelector('.tool-options:popover-open')?.hidePopover();
+}
+window.addEventListener('resize',closeToolOptions);
+window.addEventListener('scroll',closeToolOptions);
+
 function toolRowActions(t, state) {
   var btns = toolStateBtns(t, state, true);
   var open = toolOpenBtn(t, true);
   if (open) btns.push(open);
   var pub = toolPublicBtn(t, true);
   if (pub) btns.push(pub);
-  btns.push(toolEditBtn(t, true));
+  btns.push(toolUtilities(t));
   return '<div class="card-actions asset-actions">' + btns.join('') + '</div>';
 }
 function actionsHtml(t, state) {
@@ -775,8 +844,7 @@ function actionsHtml(t, state) {
   if (open) btns.push(open);
   var pub = toolPublicBtn(t);
   if (pub) btns.push(pub);
-  btns.push(toolEditBtn(t));
-  return '<div class="card-actions">' + btns.join('') + '<span class="p4-spacer"></span>' + toolToggleHtml(t, true) + '</div>';
+  return '<div class="card-actions">' + btns.join('') + '<div class="tool-utilities">' + toolUtilities(t) + toolToggleHtml(t, true) + '</div></div>';
 }
 
 function getCronChildStatus(childName) {
@@ -2453,18 +2521,23 @@ function pickIcon(e) {
   tfRender();
 }
 function confirmDeleteForm() {
-  if (tfId) confirmDelete(tfId);
+  if (tfId && tfTool?.id === tfId) confirmDelete(tfTool, true);
 }
-async function confirmDelete(id) {
-  var t = tfTool;
-  if (!t || t.id!==id || !t.manifestRevision) return alert('登记版本不可用，请刷新后重新核对');
+async function confirmDelete(t, fromForm = false) {
+  if (!t?.manifestRevision) return alert('登记版本不可用，请刷新后重新核对');
+  const id = t.id;
   var file = 'tools/'+id+'/manifest.json';
-  if (!window.confirm('移除「'+(t && t.name || id)+'」的登记？\n仅重命名 '+file+'。不会卸载软件、停止服务或删除其他文件。')) return;
+  if (!window.confirm('移除「'+(t.name || id)+'」的登记？\n'+file+'\n\n永久删除这份登记，不留备份。保留软件和项目文件，不停止服务。')) return;
   try {
     var res = await fetch('/api/tools/'+encodeURIComponent(id)+'?confirm='+encodeURIComponent(file)+'&revision='+encodeURIComponent(t.manifestRevision), {method:'DELETE'});
     var data = await res.json();
     if (!data.ok) return alert('移除失败：'+(data.error || '未知错误'));
-    closeModal();
+    if (fromForm && tfTool === t) closeModal();
+    tools = tools.filter(tool => tool.id !== id);
+    updateCounts();
+    render();
+    renderToolsSub();
+    showToast('已移除登记，软件和项目文件已保留');
     fetchTools();
   } catch(e) { alert('移除失败：'+e.message); }
 }

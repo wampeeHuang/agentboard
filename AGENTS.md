@@ -130,6 +130,7 @@
   web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/card-actions.css
   web/shared/category-editor.css
   web/shared/category-editor.js
   web/shared/ds-icons.js

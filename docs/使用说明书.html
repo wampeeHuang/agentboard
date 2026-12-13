@@ -51,8 +51,8 @@ summary:hover,summary:focus-visible{background:var(--tint)}
 <main>
   <header class="lead">
     <div>
-      <h1>让 AI 用指定技能</h1>
-      <p>点技能卡片上的<i data-icon="copy" aria-hidden="true"></i>复制指令，粘贴到 AI 对话框，再写下任务。</p>
+      <h1>让 AI 使用指定工具或技能</h1>
+      <p>点卡片上的<i data-icon="copy" aria-hidden="true"></i>AI，粘贴到对话框，再写下任务。</p>
     </div>
     <a href="/#capabilities" target="_top">打开技能库<i data-icon="open" aria-hidden="true"></i></a>
   </header>
@@ -65,11 +65,15 @@ summary:hover,summary:focus-visible{background:var(--tint)}
       </details>
       <details name="task">
         <summary>为什么不能复制调用指令？<i data-icon="add" aria-hidden="true"></i></summary>
-        <p>先检查卡片右下角的开关。已关闭的技能需要先开启。若仍无法复制，悬停在复制图标上查看原因。</p>
+        <p>检查右下角的开关。已停用时请先开启，悬停在复制按钮上可查看原因。AI 需能访问本机工具架或技能文件。</p>
       </details>
       <details name="task">
-        <summary>怎么打开技能文件夹或删除技能？<i data-icon="add" aria-hidden="true"></i></summary>
-        <p>点卡片底部的<i data-icon="more" aria-hidden="true"></i>「更多操作」，选择「打开文件夹」或「删除技能」。只想暂时停用时，关掉开关即可。</p>
+        <summary>怎么打开文件夹或编辑信息？<i data-icon="add" aria-hidden="true"></i></summary>
+        <p>点卡片底部的<i data-icon="more" aria-hidden="true"></i>「更多操作」，选择「打开文件夹」或「编辑信息」。未登记项目路径的工具可打开登记文件夹。</p>
+      </details>
+      <details name="task">
+        <summary>移除登记会卸载软件吗？<i data-icon="add" aria-hidden="true"></i></summary>
+        <p>不会。点「更多操作」→「移除登记」并确认，只删除登记文件，不留备份。项目和运行中的服务不受影响，可用原 ID 重新登记。</p>
       </details>
       <details name="task">
         <summary>怎么启动工具？<i data-icon="add" aria-hidden="true"></i></summary>
@@ -169,6 +173,7 @@ summary:hover,summary:focus-visible{background:var(--tint)}
   web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/card-actions.css
   web/shared/category-editor.css
   web/shared/category-editor.js
   web/shared/ds-icons.js
@@ -202,6 +207,7 @@ summary:hover,summary:focus-visible{background:var(--tint)}
   docs/DATA-BOUNDARY.md
   docs/DEVELOPMENT-AND-RELEASE.md
   docs/grid-control-prompt.md
+  docs/HANDOFF-2026-12-13.md
   docs/INTEGRATIONS.md
   docs/PLAN-工具状态可信性-20261203.md
   docs/PLAN-统一产品与桌面交付-20261204.md
