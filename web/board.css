@@ -69,9 +69,16 @@ body .tip-bubble{border:0;background:var(--ink);color:white;font-size:13px;max-w
 :is(.st-start_failed,.st-broken,.st-stale_path,.st-incomplete) .tool-status:before{background:currentColor}
 #toolGrid .tool-feedback .rating-star{font-size:13px;width:21px;height:24px}
 #toolGrid .tool-card .card-actions{margin:0;padding:0;border:0;min-height:32px;height:auto;flex-wrap:wrap}
-#toolGrid .tool-card .btn{border:0;min-height:30px;border-radius:8px;padding:4px 10px;font-size:13px}
-#toolGrid .tool-card .btn:is(.edit,.open,.pub,.stop):not(:hover){background:transparent}
-#toolGrid .tool-card .btn:hover{filter:brightness(.93);box-shadow:0 2px 8px rgba(var(--ink-rgb),.12)}
+#toolGrid .tool-card .btn{
+  justify-content:center;min-width:32px;height:32px;border:0;border-radius:9px;
+  padding:0 8px;font-size:13px;background:var(--paper-tint);color:var(--deep)
+}
+#toolGrid .st-disabled .btn{background:white}
+#toolGrid .tool-card .btn svg{width:16px;height:16px;pointer-events:none}
+#toolGrid .tool-card .btn:is(.go,.open-done){background:color-mix(in srgb,var(--green) 17%,white)}
+#toolGrid .tool-card .btn:is(.stop,.fix){color:var(--status-error);background:color-mix(in srgb,var(--status-error) 8%,white)}
+#toolGrid .tool-card .btn:is(:hover,:focus-visible){background:var(--green);color:var(--on-brand)}
+#toolGrid .tool-card .btn:is(.stop,.fix):is(:hover,:focus-visible,.confirming){background:var(--status-error);color:var(--on-brand)}
 .toggle-sm.toggle-compact{width:40px;min-height:32px}
 .toggle-sm .toggle-track{width:36px;height:20px;border-radius:20px}
 .toggle-sm .toggle-track.on{background:var(--green)}

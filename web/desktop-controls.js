@@ -42,12 +42,12 @@
   };
   window.toolStateBtns = function(t, state, compact) {
     if (!t.startCommand && ['broken','incomplete','orphan','stale_path','disabled'].indexOf(state) < 0) {
-      return ['<button class="btn go" onclick="event.stopPropagation();desktopOpenEntry(\'' + t.id + '\')">打开</button>'];
+      return [window.toolAction(t, compact, 'go', 'new-window', '打开', 'desktopOpenEntry(\'' + t.id + '\')')];
     }
     return oldButtons(t, state, compact);
   };
   const oldOpen = window.toolOpenBtn;
-  window.toolOpenBtn = t => !t.startCommand ? '' : oldOpen(t);
+  window.toolOpenBtn = (t, compact) => !t.startCommand ? '' : oldOpen(t, compact);
   const oldMeta = window.metaRowHtml;
   window.metaRowHtml = function(t, state) {
     return oldMeta(t,state) + '<div style="padding:0 16px 12px;color:#63725a;font-size:13px">' + escHtml(t.stateDetail || '状态未确认') + (t.checkedAt ? ' · ' + new Date(t.checkedAt).toLocaleTimeString() : '') + '</div>';

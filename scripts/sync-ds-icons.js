@@ -18,7 +18,7 @@ const crypto = require('crypto');
 // 书架真正要用到的语义图标。加新图标只改这一行，然后重跑本脚本。
 const WANTED = [
   'search', 'add', 'view-list', 'view-grid',
-  'start-task', 'menu', 'more', 'drag',
+  'start-task', 'stop-task', 'new-window', 'history', 'settings', 'move-to', 'menu', 'more', 'drag',
   'open', 'external', 'edit', 'delete', 'back', 'undo', 'refresh',
   'sort', 'confirm', 'close', 'link', 'copy'
 ];

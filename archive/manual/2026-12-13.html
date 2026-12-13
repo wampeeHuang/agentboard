@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent 工具架 · 使用说明书</title>
+<script>document.documentElement.className+=' js';if(/[?&]embed=1/.test(location.search))document.documentElement.className+=' embed'</script>
+<style>
+/* ══ DESIGN TOKENS ── 黄绿白 60/30/10 ══ */
+:root{
+  --paper:#F9FBF9; --paper-tint:#EEF4EF; --line:#DDE4B8; --line-soft:#E3ECE6;
+  --ink:#262B27; --ink-light:#6B7470; --ink-faint:#9AA39E;
+  --green:#6B9A3A; --deep:#3E571C; --soft:#E5ECA1; --yellow:#D9E26B;
+  --run:#1A8A3F; --err:#C0392B; --warn:#C7902B;
+  --font-head:'Noto Serif SC',SimSun,serif;
+  --font-body:Inter,'Noto Sans SC','Microsoft YaHei',sans-serif;
+  --font-code:Consolas,ui-monospace,'Noto Sans SC',sans-serif;
+  --radius-sm:8px; --radius-md:12px; --radius-lg:20px; --radius-pill:999px;
+  --shadow-card:0 1px 2px rgba(38,43,39,.06);
+  --w:1300px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-body);font-size:16.5px;line-height:1.7;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+::selection{background:var(--ink);color:var(--paper)}
+a{color:var(--green);text-decoration:none}
+a:hover{background:var(--soft);text-decoration:none}
+code{font-family:var(--font-code);font-size:.88em;background:var(--soft);color:var(--deep);padding:.08em .35em;border-radius:5px}
+.tip{position:relative;display:inline-block;cursor:help;border-bottom:1px dotted var(--line)}
+.tip::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);background:var(--deep);color:#E8EFE2;font-family:var(--font-body);font-size:12px;line-height:1.55;padding:9px 13px;border-radius:8px;white-space:nowrap;max-width:320px;z-index:40;opacity:0;pointer-events:none;transition:opacity .15s ease;box-shadow:0 6px 18px rgba(38,43,39,.22)}
+.tip::before{content:"";position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--deep);z-index:40;opacity:0;pointer-events:none;transition:opacity .15s ease}
+.tip:hover::after,.tip:hover::before{opacity:1}
+
+/* ══ 进度条 + 顶栏 ══ */
+#progress-bar{position:fixed;top:0;left:0;height:3px;background:var(--green);width:0;z-index:60}
+.topbar{position:sticky;top:0;z-index:50;background:var(--paper);border:0;backdrop-filter:blur(6px)}
+.topbar-in{max-width:var(--w);margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-family:var(--font-head);font-size:17px;letter-spacing:.02em}
+.brand .mark{width:20px;height:20px;border-radius:5px;background:var(--green);display:inline-flex;align-items:center;justify-content:center}
+.brand .mark i{width:9px;height:9px;background:var(--paper);border-radius:2.5px;display:block}
+.brand small{font-family:var(--font-body);font-weight:400;color:var(--ink-faint);font-size:12px;margin-left:2px;letter-spacing:.06em}
+.topnav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.topnav a{font-size:13px;color:var(--ink-light);padding:5px 11px;border-radius:var(--radius-pill);font-family:var(--font-code);letter-spacing:.02em}
+.topnav a:hover{background:var(--paper-tint);color:var(--ink)}
+.topnav a.active{background:var(--soft);color:var(--deep);font-weight:600}
+@media(max-width:820px){.topnav{display:none}}
+
+/* ══ HERO（128px 英雄栏，内容下移） ══ */
+.hero{position:relative;overflow:hidden;max-width:var(--w);margin:0 auto;height:128px;padding:0 24px;display:flex;flex-direction:column;justify-content:center}
+.hero::before{content:"";position:absolute;top:50%;right:-60px;width:280px;height:280px;transform:translateY(-50%);border-radius:50%;border:0;opacity:.7;pointer-events:none}
+.hero::after{content:"";position:absolute;top:50%;right:90px;width:150px;height:150px;transform:translateY(-50%);border-radius:50%;background:var(--green);opacity:.08;pointer-events:none}
+.eyebrow{font-size:16px;letter-spacing:.24em;text-transform:uppercase;color:var(--green);font-family:var(--font-code);font-weight:600;margin-bottom:8px}
+.hero h1{font-family:var(--font-head);font-size:40px;line-height:1.15;font-weight:700;color:var(--ink);letter-spacing:.01em;position:relative;z-index:1}
+.hero h1 em{font-style:normal;color:var(--green)}
+/* 英雄栏下方引言块（保留落地 hero 全部介绍内容） */
+.hero-intro{max-width:var(--w);margin:0 auto;padding:40px 24px 0}
+.hero-lead{font-size:16px;color:var(--ink-light);max-width:620px;line-height:1.8}
+.hero-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.chip{font-size:16px;color:var(--deep);background:var(--soft);border:0;padding:4px 14px;border-radius:var(--radius-pill);font-family:var(--font-code);letter-spacing:.02em}
+.hero-panel{margin-top:32px;background:var(--deep);color:var(--paper);border-radius:var(--radius-lg);padding:32px;max-width:760px;display:flex;gap:18px;align-items:flex-start}
+.hero-panel .quad{width:34px;height:34px;border-radius:8px;background:var(--yellow);flex-shrink:0;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.hero-panel .quad i{width:16px;height:16px;background:var(--deep);border-radius:3px;display:block}
+.hero-panel b{font-family:var(--font-head);font-size:24px;letter-spacing:.02em;display:block;margin-bottom:6px;color:var(--soft)}
+.hero-panel p{font-size:16px;color:#C7D8C0;line-height:1.75}
+@media(max-width:820px){.hero::before,.hero::after{display:none}}
+
+/* ══ 模块通用 ══ */
+.module{padding:clamp(72px,11vh,130px) 24px;position:relative}
+.module.alt{background:var(--paper-tint)}
+.module-in{max-width:var(--w);margin:0 auto;position:relative}
+.big-num{position:absolute;top:-34px;left:-6px;font-family:var(--font-head);font-size:clamp(4rem,9vw,7.5rem);font-weight:700;line-height:1;color:var(--green);opacity:.09;pointer-events:none;user-select:none}
+.mod-head{position:relative;margin-bottom:clamp(36px,5vw,56px)}
+.mod-tag{display:inline-flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--green);font-family:var(--font-code);font-weight:600;margin-bottom:14px}
+.mod-tag .sq{width:9px;height:9px;border-radius:2px;background:var(--green)}
+.mod-title{font-family:var(--font-head);font-size:clamp(1.9rem,4vw,3rem);line-height:1.15;font-weight:700;color:var(--ink);letter-spacing:.01em}
+.mod-sub{font-size:1.02rem;color:var(--ink-light);margin-top:14px;max-width:640px;line-height:1.8}
+.sub-head{font-family:var(--font-head);font-size:clamp(1.25rem,2.4vw,1.6rem);font-weight:700;color:var(--deep);margin:clamp(32px,4vw,48px) 0 18px;display:flex;align-items:center;gap:10px}
+.sub-head::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--yellow);flex-shrink:0}
+
+/* ══ 01 图标行 ══ */
+.icon-rows{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(18px,2.5vw,28px)}
+@media(max-width:900px){.icon-rows{grid-template-columns:1fr}}
+.icon-row{background:var(--paper);border:0;border-radius:var(--radius-md);padding:clamp(20px,2.5vw,28px);display:flex;gap:16px;align-items:flex-start;box-shadow:var(--shadow-card)}
+.icon-row .ic{width:42px;height:42px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff}
+.icon-row .ic.g{background:var(--green)}
+.icon-row .ic.y{background:var(--yellow);color:var(--deep)}
+.icon-row .ic.o{background:var(--paper);border:0;color:var(--green)}
+.icon-row strong{font-size:1rem;color:var(--ink);display:block;margin-bottom:5px;font-weight:600}
+.icon-row p{font-size:14.5px;color:var(--ink-light);line-height:1.7}
+
+/* 流程（01 双流程 + 03 状态验证） */
+.flows{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,32px);margin-top:clamp(28px,4vw,44px)}
+@media(max-width:900px){.flows{grid-template-columns:1fr}}
+.flow{border:0;border-radius:var(--radius-md);background:var(--paper);padding:clamp(20px,2.5vw,28px)}
+.flow-t{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);font-family:var(--font-code);margin-bottom:16px}
+.flow-steps{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flow-step{display:flex;align-items:center;gap:8px}
+.flow-step-num{width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--deep);font-family:var(--font-code);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.flow-step p{font-size:14px;color:var(--ink);line-height:1.4}
+.flow-arrow{color:var(--ink-faint);font-family:var(--font-code);font-size:14px}
+.flow-note{font-size:13px;color:var(--ink-faint);margin-top:14px;font-family:var(--font-code)}
+
+/* ══ 02 侧栏导航 mock ══ */
+.navgrid{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:900px){.navgrid{grid-template-columns:1fr}}
+.navmock{border:0;border-radius:var(--radius-lg);background:var(--paper);box-shadow:var(--shadow-card);padding:14px;position:sticky;top:90px}
+.navmock .nm-brand{display:flex;align-items:center;gap:10px;padding:12px 12px 16px;border:0;margin-bottom:10px;font-family:var(--font-head);font-size:15px;font-weight:600}
+.navmock .nm-brand .mark{width:18px;height:18px;border-radius:5px;background:var(--green);flex-shrink:0}
+.navmock .nm-brand small{font-family:var(--font-body);font-size:11px;color:var(--ink-faint);font-weight:400;letter-spacing:.04em}
+.nm-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:var(--radius-md);font-size:15px;color:var(--ink-light);cursor:default}
+.nm-item .geo{width:17px;height:17px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--green)}
+.nm-item .cnt{margin-left:auto;font-size:11.5px;font-family:var(--font-code);color:var(--ink-faint);background:var(--paper-tint);padding:1px 8px;border-radius:var(--radius-pill)}
+.nm-item.on{background:var(--soft);color:var(--deep);font-weight:600}
+.nm-item.on .geo{color:var(--deep)}
+.nm-item.on .cnt{background:#fff;color:var(--deep)}
+.pages{display:flex;flex-direction:column;gap:16px}
+.pg{background:var(--paper);border:0;border-radius:var(--radius-md);padding:clamp(18px,2.5vw,24px) clamp(18px,2.5vw,28px);display:flex;gap:16px;align-items:flex-start;box-shadow:var(--shadow-card)}
+.pg .pg-no{font-family:var(--font-code);font-size:12px;color:var(--green);background:var(--soft);width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:600}
+.pg b{font-size:1.02rem;color:var(--ink);display:block;margin-bottom:4px;font-weight:600}
+.pg b .c{font-family:var(--font-code);font-size:11.5px;color:var(--ink-faint);font-weight:400;margin-left:6px}
+.pg p{font-size:14.5px;color:var(--ink-light);line-height:1.7}
+
+/* ══ 03 四维筛选 + 卡片 ══ */
+.dims{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:clamp(28px,4vw,40px)}
+@media(max-width:900px){.dims{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.dims{grid-template-columns:1fr}}
+.dim{border-radius:var(--radius-md);padding:clamp(16px,2vw,22px);display:flex;flex-direction:column;gap:6px}
+.dim.g{background:var(--green);color:#fff}
+.dim.g .dim-k{color:rgba(255,255,255,.85)}
+.dim.g .dim-arr{color:var(--yellow)}
+.dim.s{background:var(--soft);color:var(--deep)}
+.dim.s .dim-k{color:var(--deep)}
+.dim.s .dim-arr{color:var(--deep);opacity:.7}
+.dim.w{border:0;background:var(--paper)}
+.dim.w .dim-k{color:var(--ink-faint)}
+.dim.w .dim-arr{color:var(--ink-faint)}
+.dim.w2{border:0;background:var(--paper-tint)}
+.dim.w2 .dim-k{color:var(--ink-faint)}
+.dim.w2 .dim-arr{color:var(--ink-faint)}
+.dim-t{font-family:var(--font-head);font-size:1.12rem;font-weight:700}
+.dim-k{font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;font-family:var(--font-code)}
+.dim-arr{font-size:12px;margin-top:2px;font-family:var(--font-code)}
+.dim-list{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media(max-width:900px){.dim-list{grid-template-columns:1fr}}
+.card-big{background:var(--paper);border:0;border-radius:var(--radius-md);padding:clamp(20px,2.5vw,28px);box-shadow:var(--shadow-card);margin-bottom:18px}
+.card-big .cb-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.card-big .cb-name{font-size:1.06rem;font-weight:600;color:var(--ink)}
+.card-big .cb-state{font-size:11.5px;font-family:var(--font-code);padding:2px 10px;border-radius:var(--radius-pill);background:var(--soft);color:var(--run);border:0}
+.card-big .cb-cap{font-size:14px;color:var(--ink-light);margin-bottom:14px}
+.card-big .cb-meta{display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.cb-row{display:flex;gap:10px;align-items:flex-start;color:var(--ink-light)}
+.cb-row b{font-family:var(--font-code);font-size:11.5px;color:var(--ink-faint);width:96px;flex-shrink:0;letter-spacing:.04em;padding-top:2px}
+.cb-row.warn b{color:var(--warn)}
+.cb-row.warn .v{color:var(--warn)}
+.cb-row.ok b{color:var(--run)}
+.cb-row.ok .v{color:var(--ink)}
+
+/* ══ 04 三页卡 ══ */
+/* ══ 目录 ══ */
+.toc{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(14px,2vw,20px)}
+@media(max-width:900px){.toc{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.toc{grid-template-columns:1fr}}
+.toc-item{display:flex;align-items:center;gap:14px;border:0;border-radius:var(--radius-md);background:var(--paper);padding:clamp(16px,2vw,20px);box-shadow:var(--shadow-card);transition:transform .15s,border-color .15s;text-decoration:none}
+.toc-item:hover{transform:translateY(-2px);border-color:var(--green);background:var(--soft)}
+.toc-no{font-family:var(--font-code);font-size:13px;font-weight:600;color:var(--deep);background:var(--soft);width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.toc-item b{font-family:var(--font-head);font-size:1.02rem;font-weight:700;color:var(--ink);display:block}
+.toc-item .toc-sub{font-size:12.5px;color:var(--ink-faint);display:block;margin-top:2px}
+
+/* ══ 05 双 step 组 ══ */
+.stepgrid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,32px)}
+@media(max-width:900px){.stepgrid{grid-template-columns:1fr}}
+.stepgrp{border:0;border-radius:var(--radius-lg);background:var(--paper);padding:clamp(22px,3vw,32px);box-shadow:var(--shadow-card)}
+.stepgrp-t{font-family:var(--font-head);font-size:1.12rem;font-weight:700;color:var(--deep);margin-bottom:18px;display:flex;align-items:center;gap:9px}
+.stepgrp-t .n{width:24px;height:24px;border-radius:7px;background:var(--yellow);color:var(--deep);font-family:var(--font-code);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.steps{display:flex;flex-direction:column;gap:12px}
+.step{display:flex;gap:14px;align-items:flex-start}
+.step-no{width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--deep);font-family:var(--font-code);font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.step b{font-size:15px;color:var(--ink);display:block;margin-bottom:2px;font-weight:600}
+.step p{font-size:14px;color:var(--ink-light);line-height:1.7}
+
+/* ══ 文件结构树 · macOS 窗口（深绿底 · 层级强调）══ */
+.code-macos{border-radius:var(--radius-md);overflow:hidden;box-shadow:0 12px 32px rgba(38,43,39,.28);max-width:100%;margin-top:clamp(24px,3vw,32px)}
+.code-macos .code-titlebar{background:color-mix(in srgb,var(--deep) 40%,var(--ink));padding:11px 16px;display:flex;align-items:center;gap:8px}
+.code-macos .code-dots{display:flex;gap:6px}
+.code-macos .code-dots .dot{width:12px;height:12px;border-radius:50%}
+.code-macos .code-dots .dot:nth-child(1){background:var(--err)}
+.code-macos .code-dots .dot:nth-child(2){background:var(--yellow)}
+.code-macos .code-dots .dot:nth-child(3){background:var(--green)}
+.code-macos .code-filename{flex:1;text-align:center;font-family:var(--font-code);font-size:12px;letter-spacing:.05em;color:var(--ink-faint)}
+.code-macos .code-body{background:var(--deep);padding:clamp(18px,2.5vw,26px) clamp(20px,3vw,30px)}
+.code-macos pre{font-family:var(--font-code);font-size:13px;line-height:1.95;color:var(--paper-tint);margin:0;overflow-x:auto;white-space:pre}
+.code-macos pre .dir{color:var(--green);font-weight:600}
+.code-macos pre .file{color:var(--paper-tint)}
+.code-macos pre .cm{color:var(--ink-faint)}
+.code-macos pre .arrow{color:var(--yellow)}
+.code-macos pre .top{color:var(--soft);font-weight:700}
+.code-macos pre .top .dir,.code-macos pre .top .file{color:var(--soft)}
+.code-macos pre .top .cm{color:var(--paper-tint);font-weight:700}
+.code-macos pre .top .arrow{font-weight:700}
+.code-macos pre .grp{color:color-mix(in srgb,var(--yellow) 60%,var(--deep));font-weight:700;letter-spacing:.14em;font-size:11px;opacity:.85}
+
+/* ══ callout 通用 ══ */
+.callout{display:flex;gap:14px;align-items:flex-start;background:var(--soft);border:0;border-radius:var(--radius-md);padding:clamp(16px,2vw,22px) clamp(18px,2.5vw,26px);margin-top:clamp(24px,3vw,32px)}
+.callout .ck{width:32px;height:32px;border-radius:8px;background:var(--deep);color:var(--yellow);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.callout b{font-size:15px;color:var(--deep);display:block;margin-bottom:3px;font-weight:600}
+.callout p{font-size:14px;color:var(--ink);line-height:1.75}
+
+/* ══ footer ══ */
+.footer{border:0;padding:clamp(40px,6vw,56px) 24px;text-align:center}
+.footer-in{max-width:var(--w);margin:0 auto}
+.footer .fline{font-family:var(--font-head);font-size:1.05rem;color:var(--ink);font-weight:700;letter-spacing:.03em}
+.footer .fsub{font-size:12.5px;color:var(--ink-faint);margin-top:10px;font-family:var(--font-code);letter-spacing:.05em}
+
+/* ══ reveal 动效（仅 JS 环境隐藏，JS 挂了内容照样显示） ══ */
+.js .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
+.js .reveal.visible{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.js .reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+
+/* ══ 响应式 ══ */
+@media(max-width:900px){.icon-row{flex-direction:column}.hero-panel{flex-direction:column}}
+/* ══ 嵌入仪表盘（?embed=1）══ */
+/* 仪表盘已有 64px 页头，这里隐藏说明书自己的顶栏/hero，只留正文并按 32px 对齐 */
+html.embed .topbar,
+html.embed .hero{display:none}
+html.embed .hero-intro,
+html.embed .module-in{max-width:none;padding-left:32px;padding-right:32px}
+html.embed .hero-intro{padding-top:24px}
+html.embed .module{padding-left:0;padding-right:0}
+html.embed .module-in{padding-left:32px;padding-right:32px}
+</style>
+<link rel="stylesheet" href="/shared/back-to-top.css">
+<link rel="stylesheet" href="/section-polish.css">
+</head>
+<body>
+
+<div id="progress-bar"></div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand"><span class="mark"><i></i></span>Agentboard<small>· 工具架说明书</small></div>
+    <nav class="topnav" id="topnav">
+      <a href="#m01">01</a><a href="#m02">02</a><a href="#m03">03</a><a href="#m04">04</a><a href="#m05">05</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ══ HERO（128px 英雄栏） ══ -->
+<section class="hero">
+  <div class="eyebrow reveal">Manual · 使用说明书</div>
+  <h1 class="reveal">一份清单，<em>两面读</em>。</h1>
+</section>
+
+<!-- 英雄栏下方引言块（保留落地 hero 全部介绍内容） -->
+<div class="hero-intro">
+  <p class="hero-lead reveal">AI 走 MCP 调，人看面板管。工具都登记在同一份清单，两头读的是同一本账。</p>
+  <div class="hero-meta reveal">
+    <span class="chip">本机自托管 · 零 CDN</span>
+    <span class="chip">状态靠验证，不靠灯</span>
+    <span class="chip">一源多端</span>
+  </div>
+  <div class="hero-panel reveal">
+    <div class="quad"><i></i></div>
+    <div>
+      <b>工具可以有一百个，清单只有一份。</b>
+      <p>人看面板、AI 调工具，读的都是 <code class="tip" data-tip="清单文件：登记每个工具的位置，AI 和面板都读它">tools/*/manifest.json</code>。清单是唯一真相源，面板和 MCP 只是两种读法。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 目录 ══ -->
+<section class="module alt" id="m-toc">
+  <div class="module-in">
+    <div class="mod-head reveal">
+      <span class="mod-tag"><span class="sq"></span>Contents</span>
+      <h2 class="mod-title">目录</h2>
+      <p class="mod-sub">五节，从「这是什么」到「怎么巡检」。一屏看全架子的架构。</p>
+    </div>
+    <div class="toc">
+      <a class="toc-item reveal" href="#m01"><span class="toc-no">01</span><div><b>这是什么</b><span class="toc-sub">一份清单，两个平面</span></div></a>
+      <a class="toc-item reveal" href="#m02"><span class="toc-no">02</span><div><b>打开工具架</b><span class="toc-sub">七页导航，数据活在文件里</span></div></a>
+      <a class="toc-item reveal" href="#m03"><span class="toc-no">03</span><div><b>工具架页：一张卡片一个工具</b><span class="toc-sub">状态 / 冲突 / 盲区写在卡片上</span></div></a>
+      <a class="toc-item reveal" href="#m04"><span class="toc-no">04</span><div><b>你看着，AI 调</b><span class="toc-sub">人点按钮，AI 走接口</span></div></a>
+      <a class="toc-item reveal" href="#m05"><span class="toc-no">05</span><div><b>治理审计</b><span class="toc-sub">四合一巡检，红错黄警</span></div></a>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 01 这是什么 ══ -->
+<section class="module" id="m01">
+  <div class="module-in">
+    <span class="big-num">01</span>
+    <div class="mod-head reveal">
+      <span class="mod-tag"><span class="sq"></span>Core</span>
+      <h2 class="mod-title">这是什么</h2>
+      <p class="mod-sub">不是数据库，不是云端平台。一台本机、一份清单，两个平面：AI 走 MCP，人看面板。</p>
+    </div>
+    <div class="icon-rows">
+      <div class="icon-row reveal">
+        <span class="ic g"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 6.5h7M6.5 10h7M6.5 13.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+        <div><strong>一份清单，唯一真相</strong><p>工具都登记在 <code class="tip" data-tip="清单文件：登记每个工具的位置，AI 和面板都读它">tools/*/manifest.json</code>。AI 读它、面板读它，不建第二本账。</p></div>
+      </div>
+      <div class="icon-row reveal">
+        <span class="ic y"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M10 3.4a6.6 6.6 0 1 1-4.7 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3.4 3.4v3.4h3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div><strong>改一处，两面同步</strong><p>清单变了，下次请求自动重扫，MCP 和面板同时生效，不用重启。</p></div>
+      </div>
+    </div>
+    <div class="flows">
+      <div class="flow reveal">
+        <div class="flow-t">Agent 调用流程</div>
+        <div class="flow-steps">
+          <div class="flow-step"><span class="flow-step-num">①</span><p>查清单</p></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-step"><span class="flow-step-num">②</span><p>读冲突+盲区</p></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-step"><span class="flow-step-num">③</span><p>命中工具</p></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-step"><span class="flow-step-num">④</span><p>启停/调用</p></div>
+        </div>
+      </div>
+      <div class="flow reveal">
+        <div class="flow-t">架构调整流程</div>
+        <div class="flow-steps">
+          <div class="flow-step"><span class="flow-step-num">①</span><p>改清单</p></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-step"><span class="flow-step-num">②</span><p>无需重启</p></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-step"><span class="flow-step-num">③</span><p>下次请求重扫</p></div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-step"><span class="flow-step-num">④</span><p>两面生效</p></div>
+        </div>
+        <p class="flow-note">改的是文件，不是服务。架子熄了，数据还在。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 02 打开工具架 ══ -->
+<section class="module alt" id="m02">
+  <div class="module-in">
+    <span class="big-num">02</span>
+    <div class="mod-head reveal">
+      <span class="mod-tag"><span class="sq"></span>Open</span>
+      <h2 class="mod-title">打开工具架</h2>
+      <p class="mod-sub">浏览器开本机端口。左侧一根导航，八个页面。每页都是一个「读出来的视图」，数据活在文件里。</p>
+    </div>
+    <div class="navgrid">
+      <div class="navmock reveal">
+        <div class="nm-brand"><span class="mark"></span>Agentboard<small>本机端口</small></div>
+        <div class="nm-item on"><span class="geo"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><rect x="2.5" y="2.5" width="15" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5.5" y="5.5" width="3.6" height="3.6" fill="currentColor"/><rect x="10.9" y="5.5" width="3.6" height="3.6" fill="currentColor" opacity=".55"/><rect x="5.5" y="10.9" width="3.6" height="3.6" fill="currentColor" opacity=".55"/><rect x="10.9" y="10.9" width="3.6" height="3.6" fill="currentColor" opacity=".55"/></svg></span>工具架<span class="cnt">n</span></div>
+        <div class="nm-item"><span class="geo"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3.5 10a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0zM10 3.5v13M4.2 7h11.6M4.2 13h11.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>技能库<span class="cnt">技能库存</span></div>
+        <div class="nm-item"><span class="geo"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 4.2a7.4 7.4 0 0 1 0 11.6M10 4.2a7.4 7.4 0 0 0 0 11.6M4.2 10h11.6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></span>我的网站<span class="cnt">n</span></div>
+        <div class="nm-item"><span class="geo"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 8h8M6 11h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>经验日志<span class="cnt">n</span></div>
+        <div class="nm-item"><span class="geo"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 3.8 11.9 7.6C11 8 9 8 8.1 7.6Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.4 12.4H14.6M10 7.8v4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M5.4 12.4c0 1.5 2 2.4 4.6 2.4s4.6-.9 4.6-2.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span>原则库<span class="cnt">n</span></div>
+        <div class="nm-item"><span class="geo"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 3.5 15.5 5.5V10c0 3.5-2.3 5.8-5.5 6.7C6.8 15.8 4.5 13.5 4.5 10V5.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.8 10.2 9.3 11.7 12.4 8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>治理审计<span class="cnt">巡检</span></div>
+        <div class="nm-item"><span class="geo"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 4.6C8.6 3.9 6.7 3.7 4.4 4v12c2.3-.3 4.2-.1 5.6.6 1.4-.7 3.3-.9 5.6-.6V4c-2.3-.3-4.2-.1-5.6.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 4.6v12" stroke="currentColor" stroke-width="1.5"/></svg></span>说明书<span class="cnt">你在这</span></div>
+      </div>
+      <div class="pages">
+        <div class="pg reveal"><span class="pg-no">01</span><div><b>工具架<span class="c">全部本地工具</span></b><p>全部本地工具，一张卡片一个。状态、冲突、盲区全写在卡片上。</p></div></div>
+        <div class="pg reveal"><span class="pg-no">02</span><div><b>技能库<span class="c">技能库存</span></b><p>只看技能库存：评分、分类、启停与来源。技能正文与部署仍归各自的仓库，这里不重复存。</p></div></div>
+        <div class="pg reveal"><span class="pg-no">03</span><div><b>我的网站<span class="c">公网应用注册</span></b><p>公网应用注册表。哪些应用对外、入口在哪，一张表看全。</p></div></div>
+        <div class="pg reveal"><span class="pg-no">04</span><div><b>经验日志<span class="c">踩坑沉淀</span></b><p>把踩过的坑固化成五类条目，下次不再踩第二遍。</p></div></div>
+        <div class="pg reveal"><span class="pg-no">05</span><div><b>原则库<span class="c">决策框架</span></b><p>决策框架，不是踩坑记录。做决定前主动调用，不是出问题后查阅。</p></div></div>
+        <div class="pg reveal"><span class="pg-no">06</span><div><b>治理审计<span class="c">四合一巡检</span></b><p>manifest 契约 / 品牌漂移 / 三树一致性 / 文档新鲜度，手动跑一遍，红错黄警一眼定位。</p></div></div>
+        <div class="pg reveal"><span class="pg-no">07</span><div><b>说明书<span class="c">就是这份</span></b><p>工具架的使用说明，AI 和人同读。</p></div></div>
+      </div>
+    </div>
+    <p class="flow-note reveal">侧栏展开 128px，点底部的「收起」收成 48px 图标轨；折叠状态按浏览器记住，悬停图标看名称与数量。</p>
+    <div class="sub-head reveal">架子长这样 · 文件结构</div>
+    <div class="code-macos reveal">
+      <div class="code-titlebar">
+        <div class="code-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <span class="code-filename">~/.agentboard/</span>
+      </div>
+      <div class="code-body">
+<pre>~/.agentboard/            应用壳 + 数据包根
+├── README.md / AGENTS.md / CLAUDE.md / LICENSE / package.json
+├── server.js / start.js
+├── lib/                  routes / tool-registry / manifest-schema / mcp-http / audits
+├── web/                  Dashboard 前端
+├── docs/ mechanisms/ examples/ scripts/
+├── agentboard.config.json  当前数据包指针（gitignored）
+├── data/                 数据包根：可整体复制/搬迁
+│   ├── agentboard-data.json  数据包清单
+│   ├── tools/            工具架卡
+│   ├── apps/             我的网站卡
+│   ├── tips/             经验日志卡
+│   ├── principles/       原则库卡
+│   ├── config/           links.json
+│   ├── state/            api-calls · commands · migrations
+│   ├── _runtime/         logs / crash / inputs / work / pids / events
+│   ├── archive/          退场归档
+│   ├── skills/           本地 skills
+│   └── _knowledge_base/  本机调研投料
+└── .claude/
+
+[generated-inventory:start]
+磁盘文件清单（运行 node scripts/sync-doc-inventory.js 更新）
+  lib/__tests__/apps-filters.test.js
+  lib/__tests__/category-catalog.test.js
+  lib/__tests__/desktop-library.test.js
+  lib/__tests__/desktop-observation.test.js
+  lib/__tests__/ds-icons.test.js
+  lib/__tests__/fixtures.js
+  lib/__tests__/helpers.js
+  lib/__tests__/library-presence.test.js
+  lib/__tests__/link-icons.test.js
+  lib/__tests__/skill-routing-client.test.js
+  lib/__tests__/skill-routing-reconnect.test.js
+  lib/__tests__/smoke.test.js
+  lib/__tests__/standard-writes.test.js
+  lib/__tests__/tips-filename.test.js
+  lib/__tests__/tips-semantic-filename.test.js
+  lib/__tests__/tool-unregister.test.js
+  lib/__tests__/unregister.test.js
+  lib/api-page.js
+  lib/apps-schema.js
+  lib/brand-drift.js
+  lib/card-drift.js
+  lib/category-catalog.js
+  lib/crash-guard.js
+  lib/desktop-auth.js
+  lib/desktop-library.js
+  lib/docs-fresh.js
+  lib/library-presence.js
+  lib/link-icons.js
+  lib/links.js
+  lib/manifest-schema.js
+  lib/mcp-handlers.js
+  lib/mcp-http.js
+  lib/migrations.js
+  lib/ops-log.js
+  lib/paths.js
+  lib/principle-schema.js
+  lib/registry-writes.js
+  lib/routes.js
+  lib/runtime-config.js
+  lib/schema-loader.js
+  lib/self-check.js
+  lib/skill-routing-client.js
+  lib/static.js
+  lib/tip-schema.js
+  lib/tool-registry.js
+  lib/tree-drift.js
+  web/_script.js
+  web/_style.css
+  web/_tokens.css
+  web/board.css
+  web/categories.js
+  web/desktop-controls.js
+  web/fonts/fonts.css
+  web/fonts/InstrumentSans-Bold.woff2
+  web/fonts/InstrumentSans-Regular.woff2
+  web/fonts/NotoSansSC-VF.woff2
+  web/fonts/NotoSerifSC-VF.woff2
+  web/fonts/OFL.txt
+  web/index.html
+  web/link-controls.js
+  web/logo.ico
+  web/logo.svg
+  web/section-polish.css
+  web/shared/action-island.js
+  web/shared/back-to-top.css
+  web/shared/back-to-top.js
+  web/shared/category-editor.css
+  web/shared/category-editor.js
+  web/shared/ds-icons.js
+  web/shared/empty-state.css
+  web/shared/empty-state.js
+  web/shared/external-links.css
+  web/shared/external-links.js
+  web/shared/filter-island.js
+  web/shared/icon-lib.js
+  web/shared/logos/capability-map.svg
+  web/shared/logos/dashboard.svg
+  web/shared/logos/drama-workbench.svg
+  web/shared/logos/evolution-cat-editor.svg
+  web/shared/logos/excel.svg
+  web/shared/logos/font-shoppe.svg
+  web/shared/logos/inspiration-wall.svg
+  web/shared/logos/microsoft.svg
+  web/shared/logos/powerpoint.svg
+  web/shared/logos/script-editor.svg
+  web/shared/logos/vivi-design-system.svg
+  web/shared/logos/word.svg
+  web/shared/modal-drag.css
+  web/shared/modal-drag.js
+  web/shared/tips-panel.css
+  web/shared/tips-panel.js
+  web/shared/tool-dimensions.js
+  docs/使用说明书.html
+  docs/card-data-contract.md
+  docs/card-form-constraints.md
+  docs/CATEGORY-MANAGEMENT-SPEC.md
+  docs/DATA-BOUNDARY.md
+  docs/DEVELOPMENT-AND-RELEASE.md
+  docs/grid-control-prompt.md
+  docs/INTEGRATIONS.md
+  docs/PLAN-工具状态可信性-20261203.md
+  docs/PLAN-统一产品与桌面交付-20261204.md
+  docs/PLAN-统一筛选岛与状态闭环-20261203.md
+  docs/PLAN-新电脑首用与账号边界-20261203.md
+  docs/PLAN-桌面发行根因修复-20261202.md
+  docs/PRD-对抗性审查报告-2026-12-02.md
+  docs/PRD-离线书架标准化.md
+  docs/PRD-统一产品与受限管理助手-20261204.md
+  docs/PRD-桌面首版与个人技能资产-20261203.md
+  docs/RECOVERY.md
+  docs/REVIEW-端口与桌面资料兼容-20261203.md
+  docs/REVIEW-筛选工具栏外部设计参考-20261203.md
+  docs/REVIEW-原卡片状态与场景验收-20261203.md
+  docs/REVIEW-桌面分发与账号边界-20261202.md
+  docs/REVIEW-桌面PRD对抗性审查-20261203.md
+  docs/site-metrics-dashboard-plan.md
+  docs/SKILL-CATEGORY-ROUTING.md
+  docs/SKILL-LIFECYCLE-ACCEPTANCE.md
+  docs/SKILL-LIFECYCLE-INVENTORY.md
+  docs/SKILL-LIFECYCLE-SPEC.md
+  docs/SKILL-REDUCTION-REVIEW.md
+  docs/SKILL-REQUEST-AUDIT-20261212.md
+  docs/SKILL-SELECTION-20261212.md
+  docs/SKILL-SIMPLIFICATION.md
+  docs/tasks.md
+  docs/UI-REVIEW-SPEC.md
+  docs/VERIFY-标准资料库恢复-20261203.md
+  docs/VERIFY-分类工具岛全页推广-20261203.md
+  docs/VERIFY-技能库布局与发行预检-20261202.md
+  docs/VERIFY-桌面空应用候选-20261203.md
+  mechanisms/session-guard.md
+  examples/config/links.example.json
+  examples/hello-server/manifest.json
+  examples/nextjs-app/manifest.json
+[generated-inventory:end]
+</pre>
+      </div>
+    </div>
+    <p class="flow-note">省略 <code>.git/</code>、<code>node_modules/</code>、<code>coverage/</code> 等非架构目录。全局 skills 是外部只读资源，不在本目录树内。</p>
+    <!--EVO_MANUAL_LINK-->
+  </div>
+</section>
+
+<!-- ══ 03 工具架页 ══ -->
+<section class="module" id="m03">
+  <div class="module-in">
+    <span class="big-num">03</span>
+    <div class="mod-head reveal">
+      <span class="mod-tag"><span class="sq"></span>Cards</span>
+      <h2 class="mod-title">工具架页：一张卡片一个工具</h2>
+      <p class="mod-sub">打开就是卡片。状态、冲突、盲区，全写在卡片上。四个筛子切维度，一个搜索框找名字。</p>
+    </div>
+    <div class="dims">
+      <div class="dim g reveal"><span class="dim-k">Filter · 1</span><span class="dim-t">功能</span><span class="dim-arr">模型 / 语音 / 浏览器 / 文档…</span></div>
+      <div class="dim s reveal"><span class="dim-k">Filter · 2</span><span class="dim-t">部署位置</span><span class="dim-arr">本机 / 局域网 / 云端</span></div>
+      <div class="dim w reveal"><span class="dim-k">Filter · 3</span><span class="dim-t">访问方式</span><span class="dim-arr">MCP / API / 网页</span></div>
+      <div class="dim w2 reveal"><span class="dim-k">Filter · 4</span><span class="dim-t">状态</span><span class="dim-arr">运行 / 停止 / 出错 / 警告</span></div>
+    </div>
+    <p class="flow-note reveal">「治理审计」是独立一页，四合一巡检怎么读，见第 05 节。</p>
+    <p class="flow-note reveal"><b>卡片 / 列表：</b>右上角可切换。卡片用来看图标与完整描述；列表一屏看更多行，按列比较状态、端口、入口，并就地启停。两种视图共用筛选与操作，选择按页面记住；默认仍是卡片。列表首列的六点手柄可直接拖拽排序（工具架、我的网站）。</p>
+    <div class="sub-head reveal">卡片怎么读</div>
+    <div class="dim-list">
+      <div class="card-big reveal">
+        <div class="cb-head"><span class="cb-name">示例工具</span><span class="cb-state">● running</span></div>
+        <p class="cb-cap">一行能力描述：这个工具能干什么，一句话讲清。</p>
+        <div class="cb-meta">
+          <div class="cb-row ok"><b>CONFLICTS</b><span class="v">无 — 可安全启动</span></div>
+          <div class="cb-row warn"><b>AGENT NOTES</b><span class="v">异步两阶段，确认收到 prompt_id 再等结果</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="steps">
+          <div class="step reveal"><span class="step-no">1</span><div><b>状态，不是「看起来在跑」</b><p>三段验证：端口活？PID 文件对得上？进程真活着？全过才算 <code>running</code>。灯亮不算数，验证账本才算。</p></div></div>
+          <div class="step reveal"><span class="step-no">2</span><div><b>conflicts · 谁跟它打架</b><p>GPU 显存互斥、端口冲突，都记在这里。冲突的工具在跑，先停再启动，或换方案。</p></div></div>
+          <div class="step reveal"><span class="step-no">3</span><div><b>agent_notes · 模型的盲区</b><p>AI 容易在哪儿踩坑，逐条记着。动手前对照自己的操作计划，别踩中已知坑。</p></div></div>
+          <div class="step reveal"><span class="step-no">4</span><div><b>启停</b><p>没跑就启动，在跑就停止 / 打开。启停走 PID 精确杀进程树，不留孤儿。</p></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout reveal">
+      <span class="ck"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 3.2 15.5 5.6v4.1c0 3.6-2.4 5.8-5.5 7.1-3.1-1.3-5.5-3.5-5.5-7.1V5.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.8 9.9l1.5 1.5 2.9-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div><b>状态靠验证账本，不靠灯亮</b><p>端口活跃 ≠ 工具在运行。以 PID 身份凭证为准，拒绝「看起来在跑」。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 04 你看着，AI 调 ══ -->
+<section class="module" id="m04">
+  <div class="module-in">
+    <span class="big-num">04</span>
+    <div class="mod-head reveal">
+      <span class="mod-tag"><span class="sq"></span>Operate</span>
+      <h2 class="mod-title">你看着，AI 调</h2>
+      <p class="mod-sub">人在面板看，AI 走 MCP 调。同一张卡片，两边读。</p>
+    </div>
+    <div class="stepgrid">
+      <div class="stepgrp reveal">
+        <div class="stepgrp-t"><span class="n">AI</span>动手前，先查架</div>
+        <div class="steps">
+          <div class="step"><span class="step-no">1</span><div><b>查工具</b><p>在清单里找到目标工具。</p></div></div>
+          <div class="step"><span class="step-no">2</span><div><b>读冲突</b><p>谁跟它抢显存、打架。冲突的工具在跑，先停或换方案。</p></div></div>
+          <div class="step"><span class="step-no">3</span><div><b>读盲区</b><p>对照 agent_notes，检查自己的操作计划有没有踩中已知坑。</p></div></div>
+          <div class="step"><span class="step-no">4</span><div><b>看状态</b><p>没跑就启动，在跑就直接调。</p></div></div>
+        </div>
+      </div>
+      <div class="stepgrp reveal">
+        <div class="stepgrp-t"><span class="n">你</span>装完新工具，写清单即注册</div>
+        <div class="steps">
+          <div class="step"><span class="step-no">1</span><div><b>写清单</b><p>写 manifest：是什么、怎么启停、跟谁冲突。写进去就校验——字段不合规、端口被占，当场拒绝。</p></div></div>
+          <div class="step"><span class="step-no">2</span><div><b>上架即见</b><p>写完就上架，下次请求自动重扫，不用手动确认。</p></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout reveal">
+      <span class="ck"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M10 3.4 17 6.8v3.4c0 3.8-2.9 6.1-7 6.4-4.1-.3-7-2.6-7-6.4V6.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 10V5.8M10 10l3 1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+      <div><b>装了不写 = 白装</b><p>不注册，工具在架上不可见，AI 发现不了、调不了。清单是唯一真相源，架子只看它。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ 05 治理审计 ══ -->
+<section class="module" id="m05">
+  <div class="module-in">
+    <span class="big-num">05</span>
+    <div class="mod-head reveal">
+      <span class="mod-tag"><span class="sq"></span>Audit</span>
+      <h2 class="mod-title">治理审计：三态巡检，一眼看清</h2>
+      <p class="mod-sub">manifest 契约 / 品牌漂移 / 三树一致性 / 文档新鲜度，四项各一块。总面板先给数——正常、警告、错误各多少，点数字只看该类。</p>
+    </div>
+    <div class="dims">
+      <div class="dim g reveal"><span class="dim-k">Check · 1</span><span class="dim-t">Manifest 契约</span><span class="dim-arr">一张卡一个 manifest · 字段 / 端口 / 冲突 / 孤儿目录</span></div>
+      <div class="dim s reveal"><span class="dim-k">Check · 2</span><span class="dim-t">品牌漂移</span><span class="dim-arr">黄绿白 / 标题字体 / token 契约值集</span></div>
+      <div class="dim w reveal"><span class="dim-k">Check · 3</span><span class="dim-t">三树一致性</span><span class="dim-arr">AGENTS.md / README / 说明书 声明树 vs 磁盘</span></div>
+      <div class="dim b reveal"><span class="dim-k">Check · 4</span><span class="dim-t">文档新鲜度</span><span class="dim-arr">页面清单 / 页数 vs 真实导航 PAGES</span></div>
+    </div>
+    <div class="stepgrid">
+      <div class="stepgrp reveal">
+        <div class="stepgrp-t"><span class="n">看</span>四项怎么读</div>
+        <div class="steps">
+          <div class="step reveal"><span class="step-no">1</span><div><b>总面板</b><p>正常、警告、错误三条数——点数字只看该类，先看有没有红。</p></div></div>
+          <div class="step reveal"><span class="step-no">2</span><div><b>分块</b><p>每项一块，块头显示该项 N 项 · X 错误 · Y 警告。</p></div></div>
+          <div class="step reveal"><span class="step-no">3</span><div><b>条目</b><p>先项目名，再错误，再警告，最后正常。黄是警告，红是错误，绿是正常。</p></div></div>
+        </div>
+      </div>
+      <div class="stepgrp reveal">
+        <div class="stepgrp-t"><span class="n">修</span>异常即清单</div>
+        <div class="steps">
+          <div class="step reveal"><span class="step-no">1</span><div><b>有黄有红</b><p>异常项就是该修的地方——红必须修，黄看情况。</p></div></div>
+          <div class="step reveal"><span class="step-no">2</span><div><b>全绿</b><p>三块全绿 = 契约、品牌、声明树都对得上，可以放心改。</p></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="footer-in reveal">
+    <div class="fline">一份清单，两面读。</div>
+    <div class="fsub">Agentboard · 本机自托管 · 零 CDN · 状态靠验证，不靠灯 · Vivi（进化猫）</div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
+
+  // 进度条
+  var bar=$('#progress-bar');
+  function onScroll(){
+    var h=document.documentElement;
+    var sc=h.scrollTop||document.body.scrollTop;
+    var he=h.scrollHeight-h.clientHeight;
+    bar.style.width=(he>0?(sc/he)*100:0)+'%';
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+  // 顶栏模块高亮
+  var links=$$('#topnav a');
+  var mods=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1))});
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(en){
+      if(en.isIntersecting){
+        var idx=mods.indexOf(en.target);
+        links.forEach(function(l,i){l.classList.toggle('active',i===idx)});
+      }
+    });
+  },{rootMargin:'-40% 0px -55% 0px'});
+  mods.forEach(function(m){if(m)io.observe(m)});
+
+  // 滚动显现
+  var reveals=$$('.reveal');
+  if(!('IntersectionObserver' in window)){reveals.forEach(function(e){e.classList.add('visible')});return}
+  var rv=new IntersectionObserver(function(es){
+    es.forEach(function(en){
+      if(en.isIntersecting){en.target.classList.add('visible');rv.unobserve(en.target)}
+    });
+  },{threshold:.12});
+  reveals.forEach(function(e){rv.observe(e)});
+
+  // 兜底：迟到/失效的 observer，1s 后仍在视口的强制显示
+  setTimeout(function(){
+    reveals.forEach(function(e){
+      var r=e.getBoundingClientRect();
+      if(r.top<window.innerHeight&&r.bottom>0)e.classList.add('visible');
+    });
+  },1000);
+})();
+</script>
+<script src="/shared/back-to-top.js"></script>
+</body>
+</html>

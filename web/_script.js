@@ -688,6 +688,15 @@ function metaRowHtml(t, state) {
     + '<span class="tool-status">' + escHtml(toolStateLabel(t, state)) + '</span></div>';
 }
 
+// 列表保留文字，卡片使用同一动作的图标及提示。
+function toolAction(t, compact, cls, icon, label, command, url) {
+  var tag = url ? "a" : "button";
+  var attrs = url ? ' href="' + escAttr(url) + '" target="_blank"' : ' type="button"';
+  if (command) attrs += ' onclick="event.stopPropagation();' + escAttr(command) + '"';
+  if (!compact) attrs += ' data-tip="' + escAttr(label) + '" aria-label="' + escAttr(label + " " + (t.name || t.id)) + '"';
+  var content = compact ? (cls === "pub" ? "公网 ↗" : escHtml(label)) : vviIcon(icon);
+  return '<' + tag + ' class="btn ' + cls + '"' + attrs + '>' + content + '</' + tag + '>';
+}
 // 状态相关按钮（卡片与列表共用；两套视图共用一套动作逻辑，避免漂移）
 function toolStateBtns(t, state, compact) {
   var hasCommands = !!t.startCommand;
@@ -699,45 +708,45 @@ function toolStateBtns(t, state, compact) {
   var btns = [];
 
   if (state === 'start_failed') {
-    btns.push('<button class="btn fix" onclick="event.stopPropagation();viewLogs(\'' + t.id + '\')">查看日志</button>');
-    btns.push('<button class="btn go" onclick="event.stopPropagation();startTool(\'' + t.id + '\')">重试启动</button>');
+    btns.push(toolAction(t, compact, 'fix', 'history', '查看日志', 'viewLogs(\'' + t.id + '\')'));
+    btns.push(toolAction(t, compact, 'go', 'refresh', '重试启动', 'startTool(\'' + t.id + '\')'));
   } else if (state === 'broken') {
-    btns.push('<button class="btn fix" onclick="event.stopPropagation();openToolForm(\'' + t.id + '\',\'fix\')">修复 manifest</button>');
+    btns.push(toolAction(t, compact, 'fix', 'settings', '修复 manifest', 'openToolForm(\'' + t.id + '\',\'fix\')'));
   } else if (state === 'incomplete') {
-    btns.push('<button class="btn fix" onclick="event.stopPropagation();openToolForm(\'' + t.id + '\',\'complete\')">补全字段</button>');
+    btns.push(toolAction(t, compact, 'fix', 'settings', '补全字段', 'openToolForm(\'' + t.id + '\',\'complete\')'));
   } else if (state === 'orphan') {
-    btns.push('<button class="btn fix" onclick="event.stopPropagation();openToolForm(\'' + t.id + '\',\'register\')">注册为工具</button>');
+    btns.push(toolAction(t, compact, 'fix', 'add', '注册为工具', 'openToolForm(\'' + t.id + '\',\'register\')'));
   } else if (state === 'stale_path') {
-    btns.push('<button class="btn fix" onclick="event.stopPropagation();openToolForm(\'' + t.id + '\',\'migrate\')">迁移路径</button>');
+    btns.push(toolAction(t, compact, 'fix', 'move-to', '迁移路径', 'openToolForm(\'' + t.id + '\',\'migrate\')'));
   } else if (state === 'starting') {
     if (!compact) btns.push('<button class="btn go starting" disabled>启动中…</button>');
   } else if (state === 'halting') {
     if (!compact) btns.push('<span class="card-placeholder">正在停止…</span>');
   } else if (isFolder) {
-    btns.push('<button class="btn go" onclick="event.stopPropagation();window.open(\'/workspace/' + t.id + '\', \'_blank\')">查看项目</button>');
+    btns.push(toolAction(t, compact, 'go', 'open', '查看项目', 'window.open(\'/workspace/' + t.id + '\', \'_blank\')'));
   } else if (isCli) {
-    if (state === 'running' && t.openCommand) btns.push('<button class="btn open" onclick="event.stopPropagation();openTool(\'' + t.id + '\')">打开</button>');
-    else if (state !== 'running' && hasCommands) btns.push('<button class="btn go" onclick="event.stopPropagation();startTool(\'' + t.id + '\')">运行</button>');
+    if (state === 'running' && t.openCommand) btns.push(toolAction(t, compact, 'open', 'new-window', '打开', 'openTool(\'' + t.id + '\')'));
+    else if (state !== 'running' && hasCommands) btns.push(toolAction(t, compact, 'go', 'start-task', '运行', 'startTool(\'' + t.id + '\')'));
   } else if (state === 'running') {
-    btns.push('<button class="btn stop" onclick="event.stopPropagation();stopTool(\'' + t.id + '\')">停止</button>');
+    btns.push(toolAction(t, compact, 'stop', 'stop-task', '停止', 'stopTool(\'' + t.id + '\')'));
   } else if (state === 'stopped') {
     if (hasCommands && !isSelf && !isCli) {
-      btns.push('<button class="btn go" onclick="event.stopPropagation();startTool(\'' + t.id + '\')">' + (isNoPortCli ? '终端' : '启动') + '</button>');
+      btns.push(toolAction(t, compact, 'go', 'start-task', isNoPortCli ? '终端' : '启动', 'startTool(\'' + t.id + '\')'));
     }
   }
   return btns;
 }
-function toolOpenBtn(t) {
+function toolOpenBtn(t, compact) {
   if (!(t.url && (t.running || isVirtual(t)))) return '';
   var isOpened = opened[t.id];
-  return '<a href="' + escAttr(t.url) + '" target="_blank" class="btn ' + (isOpened ? 'open-done' : 'open') + '" onclick="event.preventDefault();event.stopPropagation();verifyAndOpen(event.target,\'' + t.id + '\',\'' + escAttr(t.url) + '\')">' + (isOpened ? '打开中' : '打开') + '</a>';
+  return toolAction(t, compact, isOpened ? 'open-done' : 'open', 'new-window', isOpened ? '打开中' : '打开',
+    'event.preventDefault();verifyAndOpen(event.currentTarget,\'' + t.id + '\',this.getAttribute(\'href\'))', t.url);
 }
-function toolPublicBtn(t) {
-  if (!t.publicUrl) return '';
-  return '<a href="' + escAttr(t.publicUrl) + '" target="_blank" class="btn pub" title="公网站点">公网 ↗</a>';
+function toolPublicBtn(t, compact) {
+  return t.publicUrl ? toolAction(t, compact, 'pub', 'external', '打开公网站点', '', t.publicUrl) : '';
 }
-function toolEditBtn(t) {
-  return '<button class="btn edit" onclick="event.stopPropagation();openToolForm(\'' + t.id + '\',\'edit\')">编辑</button>';
+function toolEditBtn(t, compact) {
+  return toolAction(t, compact, 'edit', 'edit', '编辑', 'openToolForm(\'' + t.id + '\',\'edit\')');
 }
 function toolToggleHtml(t, compact) {
   var v = isVirtual(t);
@@ -753,11 +762,11 @@ function toolToggleHtml(t, compact) {
 }
 function toolRowActions(t, state) {
   var btns = toolStateBtns(t, state, true);
-  var open = toolOpenBtn(t);
+  var open = toolOpenBtn(t, true);
   if (open) btns.push(open);
-  var pub = toolPublicBtn(t);
+  var pub = toolPublicBtn(t, true);
   if (pub) btns.push(pub);
-  btns.push(toolEditBtn(t));
+  btns.push(toolEditBtn(t, true));
   return '<div class="card-actions asset-actions">' + btns.join('') + '</div>';
 }
 function actionsHtml(t, state) {
@@ -794,7 +803,7 @@ function markOpened(id) {
 
 // Pre-flight HTTP check before opening service panel
 async function verifyAndOpen(btn, id, url) {
-  var origText = btn.textContent;
+  var contents = Array.from(btn.childNodes);
   btn.textContent = '探测中…';
   btn.style.opacity = '0.6';
   btn.style.pointerEvents = 'none';
@@ -809,7 +818,7 @@ async function verifyAndOpen(btn, id, url) {
   } catch (e) {
     showToast(id + ' 无法访问 — 服务端口在监听但 HTTP 无响应，可能启动中或已崩溃');
   }
-  btn.textContent = origText;
+  btn.replaceChildren(...contents);
   btn.style.opacity = '';
   btn.style.pointerEvents = '';
 }
@@ -954,11 +963,21 @@ async function stopTool(id) {
   // 确认机制：第一次点变"确认停止？"，2秒内再点才执行
   var stopBtn = document.querySelector('#toolGrid [data-id="' + id + '"] .btn.stop');
   if (stopBtn && !stopBtn.classList.contains('confirming')) {
+    var contents = Array.from(stopBtn.childNodes);
+    var label = stopBtn.getAttribute('aria-label');
+    if (label) {
+      stopBtn.dataset.tip = '确认停止？';
+      stopBtn.setAttribute('aria-label', '确认' + label);
+    }
     stopBtn.textContent = '确认停止？';
     stopBtn.classList.add('confirming');
     setTimeout(function(){
       if (stopBtn.classList.contains('confirming')) {
-        stopBtn.textContent = '停止';
+        stopBtn.replaceChildren(...contents);
+        if (label) {
+          stopBtn.dataset.tip = '停止';
+          stopBtn.setAttribute('aria-label', label);
+        }
         stopBtn.classList.remove('confirming');
       }
     }, 2000);
