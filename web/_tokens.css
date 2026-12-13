@@ -1,3 +1,4 @@
+@import url("./fonts/fonts.css");
 :root{
   /* 设计系统：白60 · 绿30 · 黄10 */
   --green:#6B9A3A; --deep:#3E571C; --yellow:#D9E26B; --soft:#E5ECA1;
@@ -22,19 +23,17 @@
   --gc-success:#27AE60; --gc-error:#E67E22; --gc-fatal:#C0392B;
   /* radius */
   --radius-sm:8px; --radius-md:12px; --radius-pill:999px;
-  /* 卡片尺寸契约：宽度 384 与间距 32 全站统一（工具卡/分类卡/网站卡/经验卡/原则卡）。
-     高度分两级：工具类卡片 256（--card-h），分类筛选块 96（--dim-h）。
-     改这里全站生效；任何页面不得用 minmax()/1fr 覆盖卡片宽度，不得把 gap 降到 32px 以下。 */
-  --card-w:384px; --card-h:256px; --dim-h:96px; --card-gap:32px;
+  /* 工具卡自适应列宽，最小高度 208。分类块宽 384、高度至少 96。 */
+  --card-w:384px; --tool-card-min:320px; --card-h:208px; --dim-h:96px; --card-gap:16px;
   /* 侧栏两档：展开 128、折叠 48（对齐 8771 的图标轨；折叠按钮在侧栏底部） */
   --sidebar-w:128px; --sidebar-w-collapsed:48px;
   --shadow-border:0 0 0 1px rgba(38,43,39,.08);
   --shadow-card:0 1px 2px rgba(38,43,39,.06);
   --shadow-card-hover:0 2px 8px rgba(38,43,39,.1);
-  /* 字体基因：标题意宋 · 正文黑体 · 英文 Inter · 代码 Consolas */
+  /* Evo 标题、正文与技术标识 */
   --font-head:'Noto Serif SC',SimSun,serif;
-  --font-body:Inter,'Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif;
-  --font-code:Consolas,ui-monospace,'Cascadia Code','SF Mono',monospace;
+  --font-body:'Instrument Sans','Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif;
+  --font-code:'Cascadia Mono',Consolas,ui-monospace,'SF Mono',monospace;
   font-family:var(--font-body); color:var(--text); background:var(--paper);
   font-weight:400; font-size:16px;
 }

@@ -146,3 +146,116 @@ window.createCategoryEditor = function({request,refreshViews,tip='title',unit='�
   }
   return {open, isOpen:()=>!!dialog?.open, conflict:()=>{if(error)error.textContent='分类已更新，请重新打开，当前草稿尚未保存。';}};
 };
+
+// The rendered controls remain the only source for selection and filtering.
+window.fitCategoryRow = (function () {
+  const layouts = new WeakMap();
+  const observer = new ResizeObserver(entries => {
+    for (const {target} of entries) {
+      if (!target.isConnected) observer.unobserve(target);
+      else layouts.get(target)?.();
+    }
+  });
+  document.fonts.addEventListener('loadingdone', () => {
+    document.querySelectorAll('.category-fit').forEach(row => layouts.get(row)?.());
+  });
+
+  document.addEventListener('scroll',event=>{
+    const open = document.querySelector('.category-overflow:popover-open');
+    if (open && !open.contains(event.target)) open.hidePopover();
+  },true);
+
+  return function fit(row) {
+    if (!row) return;
+    const options = Array.from(row.children).filter(b => b.matches('.dim-opt,.subfilter-option'));
+    if (!options.length) return;
+    row.classList.add('category-fit');
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'category-more';
+    more.textContent = '更多';
+    more.setAttribute('aria-expanded','false');
+    const menu = document.createElement('div');
+    menu.className = 'category-overflow';
+    menu.popover = 'auto';
+    menu.setAttribute('role','group');
+    menu.setAttribute('aria-label','更多分类');
+    row.append(more,menu);
+
+    function layout() {
+      if (!row.clientWidth) return;
+      if (menu.matches(':popover-open')) menu.hidePopover();
+      more.hidden = false;
+      for (const b of options) b.classList.remove('category-away','category-short');
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const sizes = options.map(b => b.getBoundingClientRect().width + gap);
+      const width = row.clientWidth;
+      if (sizes.reduce((a,b)=>a+b,0) <= width+gap) {
+        more.hidden = true;
+        return;
+      }
+      const selected = options.findIndex(b => b.matches('.active,[aria-pressed=true]'));
+      let available = width - more.offsetWidth;
+      if (selected >= 0) {
+        if (sizes[selected] > available) options[selected].classList.add('category-short');
+        available -= sizes[selected];
+      }
+      let full = false;
+      options.forEach((b,i) => {
+        if (i === selected) return;
+        if (full || sizes[i] > available) {
+          b.classList.add('category-away');
+          full = true;
+        } else available -= sizes[i];
+      });
+      row.scrollLeft = 0;
+    }
+
+    more.popoverTargetElement = menu;
+    menu.addEventListener('beforetoggle',event => {
+      if (event.newState !== 'open') return;
+      menu.replaceChildren();
+      for (const b of options) {
+        if (!b.matches('.category-away,.category-short')) continue;
+        const entry = document.createElement('button');
+        entry.type = 'button';
+        const count = b.querySelector('.d-n');
+        entry.textContent = count ? b.firstChild.textContent.trim() : b.textContent.trim();
+        if (count) entry.append(count.cloneNode(true));
+        entry.setAttribute('aria-pressed',String(b.matches('.category-short')));
+        entry.onclick = () => {
+          menu.hidePopover();
+          b.click();
+          requestAnimationFrame(() => {
+            if (document.activeElement !== document.body) return;
+            const current = Array.from(document.querySelectorAll('.category-fit > :is(.active,[aria-pressed=true])')).find(el => el.offsetWidth);
+            current?.focus({preventScroll:true});
+          });
+        };
+        menu.append(entry);
+      }
+      const r = more.getBoundingClientRect();
+      const above = r.top > innerHeight - r.bottom && innerHeight - r.bottom < 260;
+      menu.style.maxHeight = Math.max(48,(above ? r.top : innerHeight-r.bottom)-14)+'px';
+      menu.style.right = Math.max(8,innerWidth-r.right)+'px';
+      menu.style.top = above ? 'auto' : r.bottom+6+'px';
+      menu.style.bottom = above ? innerHeight-r.top+6+'px' : 'auto';
+    });
+    menu.addEventListener('toggle',()=>{
+      const open = menu.matches(':popover-open');
+      more.setAttribute('aria-expanded',String(open));
+      if (open) menu.firstElementChild?.focus({preventScroll:true});
+    });
+    menu.addEventListener('keydown',e=>{
+      if (e.key==='Escape') { menu.hidePopover(); more.focus(); }
+      if (e.key==='ArrowDown' || e.key==='ArrowUp') {
+        e.preventDefault();
+        const next = e.key==='ArrowDown' ? e.target.nextElementSibling || menu.firstElementChild : e.target.previousElementSibling || menu.lastElementChild;
+        next.focus();
+      }
+    });
+    layouts.set(row,layout);
+    layout();
+    observer.observe(row);
+  };
+})();

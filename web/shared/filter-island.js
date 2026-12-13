@@ -56,6 +56,7 @@
           old.replaceWith(opt);
         });
       });
+      groups.forEach(g => window.fitCategoryRow(g.querySelector(".dim-block-opts")));
       select(index);
       const section=pageId.replace('page-','');
       window.mountCategories?.(section);

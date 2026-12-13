@@ -126,20 +126,33 @@ Or create a directory and manifest manually:
 
 [generated-inventory:start]
 磁盘文件清单（运行 node scripts/sync-doc-inventory.js 更新）
+  lib/__tests__/apps-filters.test.js
+  lib/__tests__/category-catalog.test.js
+  lib/__tests__/desktop-library.test.js
+  lib/__tests__/desktop-observation.test.js
   lib/__tests__/ds-icons.test.js
   lib/__tests__/fixtures.js
   lib/__tests__/helpers.js
+  lib/__tests__/library-presence.test.js
   lib/__tests__/link-icons.test.js
+  lib/__tests__/skill-routing-client.test.js
+  lib/__tests__/skill-routing-reconnect.test.js
   lib/__tests__/smoke.test.js
   lib/__tests__/standard-writes.test.js
   lib/__tests__/tips-filename.test.js
   lib/__tests__/tips-semantic-filename.test.js
+  lib/__tests__/tool-unregister.test.js
+  lib/__tests__/unregister.test.js
   lib/api-page.js
   lib/apps-schema.js
   lib/brand-drift.js
   lib/card-drift.js
+  lib/category-catalog.js
   lib/crash-guard.js
+  lib/desktop-auth.js
+  lib/desktop-library.js
   lib/docs-fresh.js
+  lib/library-presence.js
   lib/link-icons.js
   lib/links.js
   lib/manifest-schema.js
@@ -154,6 +167,7 @@ Or create a directory and manifest manually:
   lib/runtime-config.js
   lib/schema-loader.js
   lib/self-check.js
+  lib/skill-routing-client.js
   lib/static.js
   lib/tip-schema.js
   lib/tool-registry.js
@@ -161,24 +175,49 @@ Or create a directory and manifest manually:
   web/_script.js
   web/_style.css
   web/_tokens.css
+  web/board.css
+  web/categories.js
+  web/desktop-controls.js
+  web/fonts/fonts.css
+  web/fonts/InstrumentSans-Bold.woff2
+  web/fonts/InstrumentSans-Regular.woff2
+  web/fonts/NotoSansSC-VF.woff2
+  web/fonts/NotoSerifSC-VF.woff2
+  web/fonts/OFL.txt
   web/index.html
   web/link-controls.js
   web/logo.ico
   web/logo.svg
+  web/section-polish.css
   web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/category-editor.css
+  web/shared/category-editor.js
   web/shared/ds-icons.js
+  web/shared/empty-state.css
+  web/shared/empty-state.js
+  web/shared/external-links.css
+  web/shared/external-links.js
+  web/shared/filter-island.js
   web/shared/icon-lib.js
   web/shared/logos/capability-map.svg
+  web/shared/logos/dashboard.svg
+  web/shared/logos/drama-workbench.svg
   web/shared/logos/evolution-cat-editor.svg
   web/shared/logos/excel.svg
+  web/shared/logos/font-shoppe.svg
   web/shared/logos/inspiration-wall.svg
   web/shared/logos/microsoft.svg
   web/shared/logos/powerpoint.svg
+  web/shared/logos/script-editor.svg
+  web/shared/logos/vivi-design-system.svg
   web/shared/logos/word.svg
+  web/shared/modal-drag.css
+  web/shared/modal-drag.js
   web/shared/tips-panel.css
   web/shared/tips-panel.js
+  web/shared/tool-dimensions.js
 [generated-inventory:end]
 ```
 
@@ -279,20 +318,33 @@ Both planes share one truth source: `tools/{id}/manifest.json`. All registry wri
 
 [generated-inventory:start]
 磁盘文件清单（运行 node scripts/sync-doc-inventory.js 更新）
+  lib/__tests__/apps-filters.test.js
+  lib/__tests__/category-catalog.test.js
+  lib/__tests__/desktop-library.test.js
+  lib/__tests__/desktop-observation.test.js
   lib/__tests__/ds-icons.test.js
   lib/__tests__/fixtures.js
   lib/__tests__/helpers.js
+  lib/__tests__/library-presence.test.js
   lib/__tests__/link-icons.test.js
+  lib/__tests__/skill-routing-client.test.js
+  lib/__tests__/skill-routing-reconnect.test.js
   lib/__tests__/smoke.test.js
   lib/__tests__/standard-writes.test.js
   lib/__tests__/tips-filename.test.js
   lib/__tests__/tips-semantic-filename.test.js
+  lib/__tests__/tool-unregister.test.js
+  lib/__tests__/unregister.test.js
   lib/api-page.js
   lib/apps-schema.js
   lib/brand-drift.js
   lib/card-drift.js
+  lib/category-catalog.js
   lib/crash-guard.js
+  lib/desktop-auth.js
+  lib/desktop-library.js
   lib/docs-fresh.js
+  lib/library-presence.js
   lib/link-icons.js
   lib/links.js
   lib/manifest-schema.js
@@ -307,6 +359,7 @@ Both planes share one truth source: `tools/{id}/manifest.json`. All registry wri
   lib/runtime-config.js
   lib/schema-loader.js
   lib/self-check.js
+  lib/skill-routing-client.js
   lib/static.js
   lib/tip-schema.js
   lib/tool-registry.js
@@ -314,24 +367,49 @@ Both planes share one truth source: `tools/{id}/manifest.json`. All registry wri
   web/_script.js
   web/_style.css
   web/_tokens.css
+  web/board.css
+  web/categories.js
+  web/desktop-controls.js
+  web/fonts/fonts.css
+  web/fonts/InstrumentSans-Bold.woff2
+  web/fonts/InstrumentSans-Regular.woff2
+  web/fonts/NotoSansSC-VF.woff2
+  web/fonts/NotoSerifSC-VF.woff2
+  web/fonts/OFL.txt
   web/index.html
   web/link-controls.js
   web/logo.ico
   web/logo.svg
+  web/section-polish.css
   web/shared/action-island.js
   web/shared/back-to-top.css
   web/shared/back-to-top.js
+  web/shared/category-editor.css
+  web/shared/category-editor.js
   web/shared/ds-icons.js
+  web/shared/empty-state.css
+  web/shared/empty-state.js
+  web/shared/external-links.css
+  web/shared/external-links.js
+  web/shared/filter-island.js
   web/shared/icon-lib.js
   web/shared/logos/capability-map.svg
+  web/shared/logos/dashboard.svg
+  web/shared/logos/drama-workbench.svg
   web/shared/logos/evolution-cat-editor.svg
   web/shared/logos/excel.svg
+  web/shared/logos/font-shoppe.svg
   web/shared/logos/inspiration-wall.svg
   web/shared/logos/microsoft.svg
   web/shared/logos/powerpoint.svg
+  web/shared/logos/script-editor.svg
+  web/shared/logos/vivi-design-system.svg
   web/shared/logos/word.svg
+  web/shared/modal-drag.css
+  web/shared/modal-drag.js
   web/shared/tips-panel.css
   web/shared/tips-panel.js
+  web/shared/tool-dimensions.js
 [generated-inventory:end]
 
 （省略 .git/、node_modules/、coverage/ 等非架构目录。全局 skills 是外部只读资源，不在本目录树内。）
@@ -346,7 +424,7 @@ Both planes share one truth source: `tools/{id}/manifest.json`. All registry wri
 - **人** — 治理宪法在 [`AGENTS.md`](AGENTS.md)：架构 / 治理原则（第一性）/ 骨件边界 / 资产边界 / 工具调用协议。README 只做入口不抄内容，`AGENTS.md` 是唯一真相源，改文件即改文档。
 - **AI** — `GET /api/registry` 从真源生成三篇：治理宪法（AGENTS.md）+ Manifest Schema（lib/manifest-schema.js 实时字段表）+ 真相源索引（指针直指各数据家）。
 
-每条治理主题只有一个家：`AGENTS.md`（宪法）、`lib/manifest-schema.js`（契约）、`web/_tokens.css`（设计 token，品牌基因契约在 `~/.claude/skills/vivi-design-system/brand-dna.md`）、`tips/CONSTITUTION.md`（日志格式）、`~/.claude/CLAUDE.md`（落盘规则）。要改规矩，改真源文件，视图自动变。
+每条治理主题只有一个家：`AGENTS.md`（宪法）、`lib/manifest-schema.js`（契约）、`web/_tokens.css`（设计 token，品牌基因契约在 `vivi-design-system/brand-dna.md`）、`tips/CONSTITUTION.md`（日志格式）、`AGENTS.md` 的应用层与数据层边界（落盘规则）。要改规矩，改真源文件，视图自动变。
 
 ---
 

@@ -306,6 +306,7 @@
     var grid = $('tipGrid');
     if (!grid) return;
     var list = tipList();
+    if (window.updateCollectionCount) window.updateCollectionCount('tips',list.length,state.data.length);
     if (!list.length) { grid.innerHTML = emptyHtml(); return; }
     if (listView()) {
       grid.innerHTML = '<div class="asset-table-wrap"><table class="asset-table tips-table" aria-label="经验日志清单">'

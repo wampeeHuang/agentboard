@@ -7,7 +7,7 @@
   const states = [
     ['running','运行中','进程正在运行'],['stopped','已停止','本地工具未运行'],
     ['pending','处理中','正在启动或停止'],['attention','需要处理','需要检查配置或启动失败'],
-    ['disabled','已停用','工具已停用'],['remote','仅接入','远程服务，无本地进程']
+    ['disabled','已停用','工具已停用'],['remote','仅接入','已登记的接口或命令，无需启停本地进程']
   ];
   function accessId(t) {
     if (t.type==='cli'||t.type==='command') return 'cli';
@@ -21,8 +21,10 @@
     if (['unknown','broken','incomplete','orphan','stale_path','start_failed'].includes(state)) return 'attention';
     if (state==='disabled') return 'disabled';
     if (['starting','halting'].includes(state)) return 'pending';
-    if (t.apiBase && !(t.startCommand || t.stopCommand || t.ports?.length || t.port || t.projectPath)) return 'remote';
-    return state==='running'?'running':'stopped';
+    if (state==='running' || state==='remote') return state;
+    const hasProcess = t.startCommand || t.stopCommand || t.ports?.length || t.port || t.processPath;
+    if (!hasProcess && (['cli','command'].includes(t.type) || (t.apiBase && !t.projectPath))) return 'remote';
+    return 'stopped';
   }
   const api={access,states,accessId,stateId};
   if(typeof module==='object' && module.exports) module.exports=api;

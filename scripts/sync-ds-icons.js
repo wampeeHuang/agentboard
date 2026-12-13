@@ -29,7 +29,7 @@ function arg(name) {
   return hit ? hit.slice(name.length + 3) : '';
 }
 
-const DS = path.resolve(arg('ds') || process.env.VIVI_DS || path.join(os.homedir(), '.claude', 'skills', 'vivi-design-system'));
+const DS = path.resolve(arg('ds') || require('../lib/paths').DESIGN_SYSTEM_DIR);
 const OUT = path.resolve(arg('out') || path.join(__dirname, '..', 'web', 'shared', 'ds-icons.js'));
 const ICON_DIR = path.join(DS, 'media', 'icons');
 const MANIFEST = path.join(ICON_DIR, 'icons.json');

@@ -7,6 +7,9 @@ if (require(path.join(root, 'package.json')).name !== 'capability-map') throw Er
 const files=['action-island.js','category-editor.js','category-editor.css','ds-icons.js','modal-drag.js','modal-drag.css','external-links.css','external-links.js',
   'logos/feishu-base.png','logos/microsoft.svg','logos/excel.svg','logos/powerpoint.svg','logos/word.svg'].map(name=>['web/shared/'+name,'web/shared/'+name]);
 files.push(['web/link-controls.js','web/link-controls.js'],['lib/links.js','lib/entry-links/links.js'],['lib/link-icons.js','lib/entry-links/link-icons.js']);
+for (const name of ['InstrumentSans-Regular.woff2','InstrumentSans-Bold.woff2','NotoSansSC-VF.woff2','NotoSerifSC-VF.woff2','OFL.txt','fonts.css']) {
+  files.push(['web/fonts/'+name, 'web/fonts/'+name]);
+}
 for (const [file,output] of files) {
   const source = path.resolve(__dirname, '..', file);
   const dest = path.join(root,output);

@@ -98,10 +98,6 @@ function getToolLoc(t) {
   if (t.loc) return t.loc;
   return (t.apiBase && !hasLocalProcess(t)) ? '远程' : '本地';
 }
-// 纯远程 API（无本地进程）→ 仅接入
-function isApiOnly(t) {
-  return t.apiBase && !hasLocalProcess(t);
-}
 // 接入形态：真实 type/form → 原型词汇（网页界面/命令行/API调用/文件夹）
 function getToolAcc(t) {
   return accessRows.find(c=>c.id===ToolDimensions.accessId(t))?.name || t.accessName;
@@ -167,6 +163,7 @@ function buildDimBlocks() {
     });
   });
   grid.hidden = !expandedToolDim;
+  if (!grid.hidden) window.fitCategoryRow(grid);
   var old = document.getElementById('toolsClearFilters'); if (old) old.remove();
   if (domainFilter !== 'all' || accFilter !== 'all' || stateFilter !== 'all' || getSearchTerm()) {
     var clear = document.createElement('button'); clear.type = 'button';
@@ -229,13 +226,15 @@ function tipBubble() {
   document.body.appendChild(_tipEl);
   return _tipEl;
 }
+const boardTipTarget = '[data-tip],.card-name,.card-id,.tip-meta-val,.tip-desc-cell';
 function showBoardTip(e) {
-  var t = e.target.closest('[data-tip]');
+  var t = e.target.closest(boardTipTarget);
   if (!t) return;
+  if (!t.hasAttribute('data-tip') && t.scrollWidth <= t.clientWidth && t.scrollHeight <= t.clientHeight) return;
   var b = tipBubble();
   const host=t.closest('dialog[open]')||document.body;
   if(b.parentNode!==host) host.appendChild(b);
-  b.textContent = t.getAttribute('data-tip') || '';
+  b.textContent = t.getAttribute('data-tip') || t.textContent.trim();
   b.style.display = 'block';
   var r = t.getBoundingClientRect();
   var bw = b.offsetWidth, bh = b.offsetHeight;
@@ -244,14 +243,14 @@ function showBoardTip(e) {
   var y = r.top - bh - 8;
   if (y < 8) y = r.bottom + 8;
   b.style.left = x + 'px';
-  b.style.top = y + 'px';
+  b.style.top = Math.max(8, Math.min(y, innerHeight - bh - 8)) + 'px';
 }
 document.addEventListener('mouseover',showBoardTip);
 document.addEventListener('focusin',showBoardTip);
 function hideBoardTip(){if(_tipEl)_tipEl.style.display='none';}
 for(const event of ['focusout','pointerdown','scroll','close'])document.addEventListener(event,hideBoardTip,true);
 document.addEventListener('mouseout', function (e) {
-  if (e.target.closest('[data-tip]')) { if (_tipEl) _tipEl.style.display = 'none'; }
+  if (e.target.closest(boardTipTarget)) { if (_tipEl) _tipEl.style.display = 'none'; }
 });
 
 var _cronBackoff = 0;
@@ -415,12 +414,13 @@ function syncSidebarTips() {
     var text = labelEl ? labelEl.textContent.trim() : '';
     var num = cntEl ? cntEl.textContent.trim() : '';
     if (num && num !== '—') text += ' · ' + num;
+    item.setAttribute('aria-label', text);
     if (collapsed) {
       if (text) item.setAttribute('data-tip', text);
       item.removeAttribute('title');
     } else {
       item.removeAttribute('data-tip');
-      if (text) item.setAttribute('title', text);
+      item.removeAttribute('title');
     }
   }
 }
@@ -437,15 +437,56 @@ function applySidebar(collapsed) {
   }
   syncSidebarTips();
 }
+const narrowBoard = matchMedia('(max-width: 900px)');
+narrowBoard.addEventListener('change', initSidebar);
 function toggleSidebar() {
   var next = !sidebarCollapsed();
-  try { localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0'); } catch (_) {}
+  if (!narrowBoard.matches) try { localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0'); } catch (_) {}
   applySidebar(next);
 }
+function initFormKeyboard() {
+  document.querySelectorAll('.modal-mask').forEach(mask => {
+    const close = mask.querySelector('.modal-close');
+    if (!close) return;
+    let prior;
+    mask.setAttribute('role','dialog');
+    mask.setAttribute('aria-modal','true');
+    new MutationObserver(() => {
+      if (mask.offsetWidth && !prior) {
+        prior = document.activeElement;
+        mask.setAttribute('aria-label', mask.querySelector('.modal-title')?.textContent || '表单');
+        close.focus({preventScroll:true});
+      } else if (!mask.offsetWidth && prior) {
+        prior.focus({preventScroll:true});
+        prior = null;
+      }
+    }).observe(mask,{attributes:true,attributeFilter:['style']});
+    mask.addEventListener('keydown',e => {
+      if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close.click();
+      }
+      if (e.key !== 'Tab') return;
+      const items = [...mask.querySelectorAll('button,input,textarea,select,a[href],[tabindex]')]
+        .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+      const first = items[0], last = items.at(-1);
+      if (e.target === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    });
+  });
+}
+
 function initSidebar() {
   var collapsed = false;
   try { collapsed = localStorage.getItem(SIDEBAR_KEY) === '1'; } catch (_) {}
-  applySidebar(collapsed);
+  applySidebar(narrowBoard.matches || collapsed);
+}
+
+function updateCollectionCount(page, count, total) {
+  document.getElementById(page+'Count').textContent = count === total ? total : count + ' / ' + total;
 }
 
 function render() {
@@ -475,6 +516,7 @@ function render() {
 
   // Sort: 用户排列(cardOrder) 优先 → 新卡按 分类→运行→order 兜底
   var cardOrder = loadCardOrder();
+  updateCollectionCount('tools', sorted.length, tools.length);
   sorted.sort(function(a,b){ return compareTools(a,b,cardOrder); });
 
   if (!sorted.length) {
@@ -526,7 +568,7 @@ function renderCard(t) {
   var extraClass = (t.disabled && state !== 'disabled') ? ' st-disabled' : '';
   var trialBadge = (t.tags && t.tags.indexOf('试用') !== -1) ? '<span class="tag-trial" title="试用工具">试用</span>' : '';
   return '<div class="tool-card st-' + state + extraClass + '" data-id="' + t.id + '">'
-    + '<div class="card-top"><span class="card-ico">' + icoHtml + '</span><div class="card-name">' + escHtml(t.name || t.id) + trialBadge + '</div><span class="card-drag-handle" draggable="true" title="拖拽排序"></span></div>'
+    + '<div class="card-top"><span class="card-ico">' + icoHtml + '</span><div class="card-name" data-tip="' + escAttr(t.name || t.id) + '">' + escHtml(t.name || t.id) + trialBadge + '</div><span class="card-drag-handle" draggable="true" title="拖拽排序"></span></div>'
     + metaRowHtml(t, state)
     + actionsHtml(t, state)
     + '</div>';
@@ -601,7 +643,7 @@ function toolPortLabel(t) {
   return ports.length ? ports.join(' · ') : '—';
 }
 function toolStateLabel(t, state) {
-  if (isApiOnly(t)) return '仅接入';
+  if (ToolDimensions.stateId(t,state) === 'remote') return stateLabelOf(state,t) || '仅接入';
   return (STATE_META[state] && STATE_META[state].label) || stateLabelOf(state, t);
 }
 function renderToolRow(t) {
@@ -638,21 +680,17 @@ function statusDots(t) {
 }
 
 function metaRowHtml(t, state) {
-  var ports = t.ports || (t.port ? [t.port] : []);
-  var portHtml = ports.length ? escHtml(ports.join(' :')) : '—';
-  var isGroup = t.type === 'group';
-  var desc = (t.description || '—').replace(/(【)/g, '\n$1').replace(/^\n/, '');
-  return '<div class="card-meta-row">'
-    + '<span class="cf"><span class="cf-l">ID</span><span class="card-id">' + escHtml(t.id) + '</span></span>'
-    + '<span class="cf"><span class="cf-l">端口</span><span class="card-port">' + portHtml + '</span>' + (isGroup ? statusDots(t) : '') + '</span>'
-    + '<span class="cf"><span class="cf-l">评分</span>' + ratingStarsHtml(t.rating, t.id) + '</span>'
-    + '<span class="cf"><span class="cf-l">功能</span><span class="card-desc' + (t.description ? '' : ' placeholder') + '" data-tip="' + escAttr(t.description || '') + '">' + escHtml(desc) + '</span></span>'
-    + '</div>';
+  var port = toolPortLabel(t);
+  return '<div class="tool-summary" data-tip="' + escAttr(t.description || toolPurpose(t)) + '">' + escHtml(toolPurpose(t)) + '</div>'
+    + '<div class="tool-facts"><span data-tip="' + escAttr(t.id) + '">' + escHtml(t.id) + '</span>'
+    + (port === '—' ? '' : '<span>端口 ' + escHtml(port) + '</span>') + (t.type === 'group' ? statusDots(t) : '') + '</div>'
+    + '<div class="tool-feedback">' + ratingStarsHtml(t.rating, t.id, true)
+    + '<span class="tool-status">' + escHtml(toolStateLabel(t, state)) + '</span></div>';
 }
 
 // 状态相关按钮（卡片与列表共用；两套视图共用一套动作逻辑，避免漂移）
 function toolStateBtns(t, state, compact) {
-  var hasCommands = t.startCommand || t.stopCommand;
+  var hasCommands = !!t.startCommand;
   var portCount = (t.ports && t.ports.length) || (t.port ? 1 : 0);
   var isNoPortCli = portCount === 0 && hasCommands;
   var isCli = t.type === 'cli' || t.type === 'command';
@@ -679,9 +717,7 @@ function toolStateBtns(t, state, compact) {
     btns.push('<button class="btn go" onclick="event.stopPropagation();window.open(\'/workspace/' + t.id + '\', \'_blank\')">查看项目</button>');
   } else if (isCli) {
     if (state === 'running' && t.openCommand) btns.push('<button class="btn open" onclick="event.stopPropagation();openTool(\'' + t.id + '\')">打开</button>');
-    else if (state === 'running') { if (!compact) btns.push('<span class="card-placeholder">运行中</span>'); }
-    else if (hasCommands) btns.push('<button class="btn go" onclick="event.stopPropagation();startTool(\'' + t.id + '\')">运行</button>');
-    else if (!compact) btns.push('<span class="cmd-hint">在 Claude Code 中输入</span>');
+    else if (state !== 'running' && hasCommands) btns.push('<button class="btn go" onclick="event.stopPropagation();startTool(\'' + t.id + '\')">运行</button>');
   } else if (state === 'running') {
     btns.push('<button class="btn stop" onclick="event.stopPropagation();stopTool(\'' + t.id + '\')">停止</button>');
   } else if (state === 'stopped') {
@@ -731,7 +767,7 @@ function actionsHtml(t, state) {
   var pub = toolPublicBtn(t);
   if (pub) btns.push(pub);
   btns.push(toolEditBtn(t));
-  return '<div class="card-actions">' + btns.join('') + '<span class="p4-spacer"></span>' + toolToggleHtml(t, false) + '</div>';
+  return '<div class="card-actions">' + btns.join('') + '<span class="p4-spacer"></span>' + toolToggleHtml(t, true) + '</div>';
 }
 
 function getCronChildStatus(childName) {
@@ -779,13 +815,12 @@ async function verifyAndOpen(btn, id, url) {
 }
 
 /* ── 侧边栏工具架可折叠：展开快捷跳转子栏；拖卡片到「工具架」按钮即添加，子项右侧 × 删除 ── */
-var TOOLS_SUB_DEFAULT = ['claude-catalog', 'catalog', 'source-rack'];
 function loadToolsSub() {
   try {
     var v = JSON.parse(localStorage.getItem('agentboard-tools-sub-list') || 'null');
     if (Array.isArray(v)) return v.filter(function(id){ return typeof id === 'string'; });
   } catch(_) {}
-  return TOOLS_SUB_DEFAULT.slice();
+  return [];
 }
 function saveToolsSub(list) {
   try { localStorage.setItem('agentboard-tools-sub-list', JSON.stringify(list)); } catch(_) {}
@@ -801,7 +836,7 @@ function toggleToolsSub(force) {
 }
 function toolsNavClick() {
   var toolsPage = document.getElementById('page-tools');
-  if (!toolsPage.classList.contains('show')) showPage('tools');
+  if (!toolsPage.classList.contains('show')) return showPage('tools');
   toggleToolsSub();
 }
 function quickPreview(id) {
@@ -811,7 +846,7 @@ function quickPreview(id) {
 function renderToolsSub() {
   var sub = document.getElementById('toolsSub');
   if (!sub) return;
-  var list = loadToolsSub();
+  var list = loadToolsSub().filter(id => tools.some(t => t.id === id && t.url));
   if (!list.length) {
     sub.innerHTML = '<div class="nav-sub-hint">拖卡片到「工具架」加入快捷</div>';
     return;
@@ -1017,6 +1052,7 @@ function paintApps() {
   if (!appsData) { grid.innerHTML = '<div class="empty" role="status">正在读取网站清单…</div>'; return; }
   if (!appsData.length) { grid.innerHTML = collectionEmpty('还没有网站', '添加网站', 'openAppModal()'); return; }
   var list = appList();
+  updateCollectionCount('apps',list.length,appsData.length);
   if (!list.length) {
     grid.innerHTML = collectionEmpty('没有匹配的网站', '清除筛选', 'resetAppDims()');
     return;
@@ -1080,7 +1116,7 @@ function renderAppRow(a) {
     + '<td class="aa-url">' + (a.url
       ? '<a class="asset-link" href="' + escAttr(a.url) + '" target="_blank" data-tip="' + escAttr(a.url) + '">' + escHtml(domain) + ' ↗</a>'
       : '<span class="asset-muted">—</span>') + '</td>'
-    + '<td class="aa-host"><span class="asset-mono" data-tip="' + escAttr(a.host || '') + '">' + escHtml(a.hosting || a.host || '未填写') + '</span></td>'
+    + '<td class="aa-host"><span class="asset-mono" data-tip="' + escAttr(a.hosting || a.host || '未填写') + '">' + escHtml(a.hosting || a.host || '未填写') + '</span></td>'
     + '<td class="aa-dev">' + (dev ? '<span class="asset-mono">' + escHtml(dev) + '</span>' : '<span class="asset-muted">—</span>') + '</td>'
     + '<td class="aa-desc"><span class="asset-desc' + (a.description ? '' : ' placeholder') + '" data-tip="' + escAttr(a.description || '') + '">' + escHtml(a.description || '—') + '</span></td>'
     + '<td class="aa-actions"><div class="card-actions asset-actions">'
@@ -1304,6 +1340,7 @@ async function renderPrinciples() {
     if (q && (x.title + ' ' + x.what + ' ' + x.desc + ' ' + x.file).toLowerCase().indexOf(q) === -1) return false;
     return true;
   });
+  updateCollectionCount('principles',list.length,princData.length);
   document.getElementById('princGrid').innerHTML = list.length
     ? (isListView('principles') ? renderPrincTable(list) : list.map(princCard).join(''))
     : collectionEmpty(princData.length ? '没有匹配的原则' : '还没有原则', '添加原则', 'openNewPrinc()');
@@ -1723,7 +1760,8 @@ window.addEventListener('hashchange', function() {
 function showPage(p){
   document.querySelectorAll('.page').forEach(function(s){ s.classList.remove('show'); });
   var pg = document.getElementById('page-' + p); if (pg) pg.classList.add('show');
-  document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.toggle('active', n.getAttribute('data-page') === p); });
+  document.querySelectorAll('.nav-item').forEach(function(n){ if (n.classList.toggle('active', n.dataset.page === p)) n.setAttribute('aria-current','page'); else n.removeAttribute('aria-current'); });
+  if (narrowBoard.matches) applySidebar(true);
   if (!applyingHash) {
     var target = p === 'tools' ? 'tools' + (currentDimHash() ? '/' + currentDimHash() : '') : p;
     if (location.hash !== '#' + target) location.hash = target;
@@ -1794,7 +1832,7 @@ function renderAudit() {
   if (auditF === 'all' || auditF === 'brand') html += auditSection('brand', '品牌漂移', '页面配色——token 色值必须与 vivi 设计系统一致，跑偏了换肤时颜色会错乱', auditData.brand, 'brand');
   if (auditF === 'all' || auditF === 'tree') html += auditSection('tree', '三树一致性', '文档目录——AGENTS.md / README / 说明书三份目录树必须跟真实文件对得上，对不上就是文档和代码脱节', auditData.tree, 'tree');
   if (auditF === 'all' || auditF === 'docs') html += auditSection('docs', '文档新鲜度', '页面清单——说明书 .pg 块、index.html AI 参考注释、AGENTS.md/README/说明书 routes 页数必须跟真实导航一致；加了页面忘了同步文档，这里兜住', auditData.docs, 'docs');
-  if (auditF === 'all' || auditF === 'card') html += auditSection('card', '卡片尺寸契约', '卡片几何——全站卡片严格 384×256，栅格间距 ≥32px；宽度不许用 minmax()/1fr 跟着容器浮动，任何一方改窄改小这里立刻报', auditData.card, 'card');
+  if (auditF === 'all' || auditF === 'card') html += auditSection('card', '卡片尺寸契约', '工具卡按窗口分列，标准最小列宽 320px，高度至少 208px。分类块基准宽 384px，卡片间距至少 16px。', auditData.card, 'card');
   el.innerHTML = html;
 }
 // 三类统一明细格式：项目名 → 错误(红) → 警告(黄) → 正常(绿)；列表先错误、再警告、正常垫底
@@ -1866,6 +1904,7 @@ function setAuditS(s) {
 /* ── 初始化 ── */
 document.addEventListener('DOMContentLoaded', function() {
   initSidebar();
+  initFormKeyboard();
   initStorageMap();
   applyAllViewModes();
   var tipDesc = document.getElementById('tp-desc');
@@ -2159,18 +2198,19 @@ async function openToolForm(id, mode) {
   setv('f-start', isNew ? '' : (t && t.startCommand));
   setv('f-stop', isNew ? '' : (t && t.stopCommand));
   setv('f-path', isNew ? '' : (t && t.projectPath));
-  setv('f-trigger', isNew ? '' : (t && t.trigger));
-  setv('f-start-cli', isNew ? '' : (t && t.startCommand));
-  setv('f-path-cli', isNew ? '' : (t && t.projectPath));
+  tfFields.filter(field => field.cg === 'cli' && field.input).forEach(field => {
+    setv(field.input, isNew ? '' : t?.[field.key]);
+  });
   setv('f-api-api', isNew ? '' : (t && t.apiBase));
   setv('f-keyname', isNew ? '' : (t && t.apiKeyName));
   setv('f-url-api', isNew ? '' : (t && t.url));
   setv('f-path-folder', isNew ? '' : (t && t.projectPath));
   setv('f-children', isNew ? '' : (t && t.children ? t.children.map(function(c){ return (c.icon||'') + (c.name||'') + ' —— ' + (c.trigger||''); }).join('\n') : ''));
-  setv('f-runtime', !isNew && t && t.runtime && t.runtime.language ? t.runtime.language : 'node');
+  setv('f-runtime', !isNew && t && t.runtime && t.runtime.language ? t.runtime.language : '');
   setv('f-notes', isNew ? '' : (t && (t.agent_notes || '')));
   setv('f-conflicts', isNew ? '' : (t && t.conflicts ? t.conflicts.map(function(c){ return typeof c === 'string' ? c : (c.toolId || c.toolName || ''); }).join(',') : ''));
   setv('f-rating', isNew ? '0' : String((t && t.rating) || 0));
+  document.getElementById('f-autostart').disabled = true;
   document.getElementById('f-autostart').checked = !isNew && t && t.autoStart;
   document.getElementById('f-disabled').checked = !isNew && t && t.disabled;
   var _trialEl = document.getElementById('f-trial');
@@ -2236,9 +2276,8 @@ function applyFormType() {
     if (el) el.classList.toggle('show', show);
   });
   var autoRow = document.getElementById('autoStart-row');
-  var showAuto = (f === 'service' && !disabled);
+  var showAuto = f === 'service' && !disabled && tfMode === 'edit' && !window.agentboardDesktop;
   if (autoRow) autoRow.style.display = showAuto ? '' : 'none';
-  if (!showAuto) document.getElementById('f-autostart').checked = false;
   tfRender();
 }
 function typeOf() {
@@ -2256,10 +2295,11 @@ function tfRender() {
   function v(fid){ var el = document.getElementById(fid); return el ? el.value.trim() : ''; }
   if (v('f-name').length < 1) missing.push('名字');
   if (v('f-func').length < 2) missing.push('功能一句话');
+  if (!v('f-when')) missing.push('何时用');
   if (!v('f-category')) missing.push('分类');
   if (!v('f-loc')) missing.push('运行位置');
   var f = document.getElementById('f-form').value;
-  if (f === 'service' && (v('f-start') === '' || v('f-stop') === '')) missing.push('启动/停止命令');
+  if (f === 'service' && v('f-port') && (v('f-start') === '' || v('f-stop') === '')) missing.push('启动/停止命令');
   if (f === 'api' && v('f-api-api') === '') missing.push('API 地址');
   if (f === 'folder' && v('f-path-folder') === '') missing.push('项目路径');
   if (f === 'group' && v('f-children') === '') missing.push('子工具');
@@ -2297,10 +2337,7 @@ function buildManifest() {
   var parts = ['【用途】' + func];
   if (v('f-when')) parts.push('【何时用】' + v('f-when'));
   if (v('f-whennot')) parts.push('【何时不用】' + v('f-whennot'));
-  var port = v('f-port');
-  var retMap = { service: '调 ' + (v('f-api') || v('f-url') || (port ? ':' + port : '本地服务')), cli: '在 Claude Code 输入 /' + v('f-trigger'), api: '调 ' + v('f-api-api'), folder: '打开项目目录', group: '运行组编排' };
   if (v('f-ret')) parts.push('【返回】' + v('f-ret'));
-  else parts.push('【返回】' + retMap[f]);
   var extra = v('f-extra-note');
   if (extra) parts.push(extra);
   mf.description = parts.join('。');
@@ -2316,13 +2353,14 @@ function buildManifest() {
     if (v('f-path')) mf.projectPath = v('f-path');
     if (v('f-runtime')) { var _rt = (tfTool && tfTool.runtime) || {}; mf.runtime = { language: v('f-runtime'), version: _rt.version || '', manager: _rt.manager || '', note: _rt.note || '' }; }
   } else if (f === 'cli') {
-    if (v('f-trigger')) mf.trigger = v('f-trigger');
-    if (v('f-start-cli')) mf.startCommand = v('f-start-cli');
-    if (v('f-path-cli')) mf.projectPath = v('f-path-cli');
+    tfFields.filter(field => field.cg === 'cli' && field.input).forEach(field => {
+      const value = v(field.input);
+      if (value || tfTool?.[field.key]) mf[field.key] = value;
+    });
     if (v('f-runtime')) { var _rt = (tfTool && tfTool.runtime) || {}; mf.runtime = { language: v('f-runtime'), version: _rt.version || '', manager: _rt.manager || '', note: _rt.note || '' }; }
   } else if (f === 'api') {
     if (v('f-api-api')) mf.apiBase = v('f-api-api');
-    if (v('f-keyname')) mf.apiKeyName = v('f-keyname');
+    if (v('f-keyname') || tfTool?.apiKeyName) mf.apiKeyName = v('f-keyname');
     if (v('f-url-api')) mf.url = v('f-url-api');
   } else if (f === 'folder') {
     if (v('f-path-folder')) mf.projectPath = v('f-path-folder');
@@ -2334,16 +2372,16 @@ function buildManifest() {
     });
     if (cs.length) mf.children = cs;
   }
-  if (f === 'service' && document.getElementById('f-autostart').checked) mf.autoStart = true;
-  if (document.getElementById('f-disabled').checked) mf.disabled = true;
+  mf.disabled = document.getElementById('f-disabled').checked;
   var _trialEl = document.getElementById('f-trial');
-  mf.tags = (_trialEl && _trialEl.checked) ? ['试用'] : []; // 总是输出：空数组 = 清标签（PUT 是合并语义，靠它去除）
+  mf.tags = (Array.isArray(tfTool?.tags) ? tfTool.tags : []).filter(tag => tag !== '试用');
+  if (_trialEl?.checked) mf.tags.push('试用');
   mf.rating = Number(v('f-rating')) || 0;
   var _ackEl = document.getElementById('f-category-ack');
   if (_ackEl) mf.categoryAck = _ackEl.checked;
-  if (v('f-notes')) mf.agent_notes = v('f-notes');
+  if (v('f-notes') || tfTool?.agent_notes) mf.agent_notes = v('f-notes');
   var confs = v('f-conflicts').split(',').map(function(s){ return s.trim(); }).filter(Boolean);
-  if (confs.length) mf.conflicts = confs;
+  mf.conflicts = confs;
   Object.keys(mf).forEach(function(k){ if (mf[k] === undefined) delete mf[k]; });
   return mf;
 }

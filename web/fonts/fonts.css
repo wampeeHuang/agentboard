@@ -1,0 +1,17 @@
+/* Local Evo typefaces. License and regeneration instructions in OFL.txt. */
+@font-face {
+  font-family:"Noto Serif SC"; font-weight:200 900; font-display:swap;
+  src:url("NotoSerifSC-VF.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Noto Sans SC"; font-weight:100 900; font-display:swap;
+  src:url("NotoSansSC-VF.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Instrument Sans"; font-weight:400 500; font-display:swap;
+  src:url("InstrumentSans-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family:"Instrument Sans"; font-weight:600 700; font-display:swap;
+  src:url("InstrumentSans-Bold.woff2") format("woff2");
+}

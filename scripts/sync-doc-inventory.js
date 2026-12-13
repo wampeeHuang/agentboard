@@ -15,7 +15,7 @@ for(const source of treeSources()) {
       if(['node_modules','.git','_runtime','coverage'].includes(entry.name))continue;
       const rel=dir+'/'+entry.name;
       if(entry.isDirectory())walk(rel);
-      else if(/\.(js|mjs|css|html|md|json|jsonl|svg|ico|txt|otf|ttf)$/.test(entry.name))files.push(rel);
+      else if(/\.(js|mjs|css|html|md|json|jsonl|svg|ico|txt|otf|ttf|woff2)$/.test(entry.name))files.push(rel);
     }
   }
   source.scope.forEach(walk);

@@ -1,0 +1,118 @@
+/* 网站、经验与原则共用的阅读卡片 */
+:is(#page-apps,#page-tips,#page-principles):not([data-view="list"]) :is(#appGrid,#tipGrid,#princGrid) {
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--tool-card-min)),1fr));
+  gap:var(--card-gap);
+}
+:is(#page-apps,#page-tips,#page-principles) {
+  & .tool-card {
+    width:auto; height:auto; min-width:0; padding:16px; gap:14px;
+    background:white; border:0; border-radius:var(--radius-md);
+  }
+  & .tool-card:not(:hover,.drag-over) {
+    box-shadow:0 2px 12px rgba(var(--ink-rgb),.07);
+  }
+  & .tool-card:hover:not(.drag-over) { box-shadow:0 6px 20px rgba(var(--ink-rgb),.11); transform:none }
+  & .card-top { height:auto; background:none; margin:0; padding:0; gap:10px }
+  & .card-ico {
+    width:32px; height:32px; color:var(--green-deep); background:rgba(var(--green-rgb),.13);
+    font:600 15px/1 var(--font-body); border-radius:var(--radius-sm);
+  }
+  & .card-name {
+    color:var(--ink); font:800 18px/1.4 var(--font-head); white-space:normal;
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere;
+  }
+  & .card-meta-row { gap:6px; font-size:13px; overflow-wrap:anywhere }
+  & .cf { gap:10px }
+  & .cf-l { color:var(--text-secondary); line-height:20px }
+  & :is(.card-desc,.tip-desc-cell,.tip-meta-val) { font-size:13px; line-height:1.55 }
+  & .card-actions { padding:0; margin:0; height:auto; border:0; flex-wrap:wrap }
+  & :is(.card-actions,.asset-actions) .btn {
+    cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;
+    border:0; border-radius:var(--radius-sm); height:30px; padding:0 10px;
+    font:500 13px/1 var(--font-body); background:var(--paper-tint); color:var(--green-deep);
+  }
+  & .asset-actions .btn { padding-inline:8px }
+  & :is(.card-actions,.asset-actions) .btn:hover { background:rgba(var(--green-rgb),.16) }
+  & .card-actions .btn.open { background:var(--green-deep); color:var(--on-brand) }
+  & .card-actions .btn.open:hover { background:var(--ink) }
+  & :is(.card-actions,.asset-actions) .btn:is(.del,.btn-danger) { color:var(--status-error); background:none }
+  & :is(.card-actions,.asset-actions) .btn:is(.del,.btn-danger):hover { color:var(--on-brand); background:var(--status-error) }
+  & .asset-table-wrap { border:0 }
+  & .asset-table th { font-size:12px; color:var(--text-secondary); letter-spacing:normal }
+}
+#page-apps .card-top { padding-right:22px }
+#page-apps :is(.card-val,.card-domain) { white-space:normal; overflow-wrap:anywhere }
+#page-apps .card-domain { color:var(--green-deep) }
+#page-apps .tool-card .p4-spacer { order:1 }
+#page-apps .tool-card .btn:not(.open) { order:2 }
+#page-apps .card-drag-handle { top:24px; right:16px }
+#page-tips .card-meta-row { flex-flow:row wrap; align-content:start; gap:8px 16px }
+#page-tips .card-meta-row .cf:last-child { width:100% }
+#page-tips .tip-meta-val {
+  min-width:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3;
+  overflow:hidden; white-space:normal;
+}
+
+/* 表格列不足时，按记录纵向排版，保留排序手柄和所有操作。 */
+@media(max-width:1152px) {
+  :is(#page-tools,#page-apps,#page-tips,#page-principles) {
+    & :is(.asset-table,.asset-table tbody) { display:block; width:100%; min-width:0 }
+    & .asset-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    & .asset-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:14px 0 }
+    & .asset-row + .asset-row { border:0}
+    & .asset-table td { display:block; padding:0; border:0; width:auto; max-width:100% }
+    & .asset-row :is(.aa-name,.pt-name,.at-name) { flex:1 1 calc(100% - 44px) }
+    & .asset-row :is(.aa-actions,.pt-actions,.at-actions) { flex:1 0 100% }
+    & .asset-table .asset-actions { flex-wrap:wrap }
+    & .asset-table :is(.asset-name,.asset-id,.asset-desc,.asset-mono,.asset-link) { white-space:normal; overflow-wrap:anywhere }
+  }
+}
+
+/* 审计面板只在异常信息上使用警示色。 */
+#page-audit {
+  & :is(.audit-summary,.audit-section) { border:0; box-shadow:0 2px 12px rgba(var(--ink-rgb),.07) }
+  & .audit-summary { flex-wrap:wrap; gap:8px; padding:8px }
+  & .audit-summary-item { margin:0; min-height:32px }
+  & .audit-summary-item.active { background:var(--paper-tint); outline:none }
+  & .audit-section-head { background:none; height:auto; padding:16px 16px 0; flex-wrap:wrap }
+  & .audit-section-name { flex-basis:140px; color:var(--ink); white-space:normal; font:600 16px/1.4 var(--font-body) }
+  & .audit-section-meta { color:var(--green-deep) }
+  & .err .audit-section-meta { color:var(--status-error) }
+  & .warn .audit-section-meta { color:var(--status-warn) }
+  & .audit-section-desc { font-size:13px; padding-top:6px; overflow-wrap:anywhere }
+  & .audit-item {
+    display:grid; grid-template-columns:8px minmax(0, min(32%,240px)) minmax(0,1fr);
+    font:13px/1.6 var(--font-body); overflow-wrap:anywhere; word-break:normal; padding-block:5px;
+  }
+  & .audit-item :is(.audit-item-err,.audit-item-warn) { grid-column:3 }
+  & .search-bar { flex-wrap:wrap }
+}
+
+html.embed {
+  & .hero-intro { padding-bottom:24px }
+  & .hero-panel { max-width:none; gap:16px; border-radius:12px; padding:24px; margin-top:24px }
+  & .toc-item { border:none; border-radius:12px }
+  & .module { padding-block:48px }
+  & .mod-head { margin-bottom:24px }
+  & .mod-title { font-size:clamp(24px,3vw,32px) }
+  & :is(.module-in,.hero-intro) { overflow-wrap:anywhere }
+  & :is(.hero-panel,.module-in) * { min-width:0 }
+  & code.tip::after { box-sizing:border-box; white-space:normal; width:240px; text-align:left }
+}
+@media(max-width:900px) {
+  html.embed :is(.hero-intro,.module-in) { padding-inline:16px }
+}
+@media(max-width:700px) {
+  #page-audit {
+    & .audit-item { grid-template-columns:8px minmax(0,1fr) auto; row-gap:2px }
+    & .audit-item :is(.audit-item-err,.audit-item-warn) { grid-column:2 / -1 }
+  }
+  html.embed {
+    & .hero-panel { padding:16px; align-items:start }
+    & .hero-panel b { font-size:20px }
+    & .hero-panel p { font-size:14px }
+    & code.tip::after { width:100% }
+    & .code-macos pre { white-space:pre-wrap; overflow-wrap:anywhere }
+    & .module { padding-block:32px }
+  }
+}
